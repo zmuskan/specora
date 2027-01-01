@@ -10,8 +10,8 @@
     "products_with_unknown_nfc": 19,
     "unknown_nfc_returned_for_an_nfc_requirement": 0,
     "search_latency_ms": {
-      "median": 9.2,
-      "p95": 18.4
+      "median": 10.8,
+      "p95": 20.5
     }
   },
   "answers": {

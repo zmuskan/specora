@@ -1,0 +1,73 @@
+# Deployment
+
+**Status: not deployed.** Both images were built, and the whole stack was run and tested in containers on one machine. No hosting account was available.
+
+## Parts
+
+| Part | Needs |
+|---|---|
+| Database | PostgreSQL 16 with pgvector |
+| API (`backend/Dockerfile`) | `DATABASE_URL`. The embedding model is inside the image. No GPU |
+| Site (`frontend/Dockerfile`) | `BACKEND_URL`. Node 20.9 or later if run without Docker |
+
+## One machine with Docker
+
+```bash
+echo "POSTGRES_PASSWORD=$(openssl rand -hex 24)" > .env
+docker compose up -d --build --wait
+docker compose run --rm api python -m scripts.import_catalogue /data/catalogue.xlsx
+```
+
+Put the workbook at `data/catalogue.xlsx` first. Open http://localhost:3000. Only the site is published. The API and database stay on the internal network.
+
+Put an HTTPS proxy in front and set `SESSION_COOKIE_SECURE=true` and `CORS_ORIGINS=https://your-domain`.
+
+## Separate hosts
+
+1. Create a PostgreSQL database that offers pgvector. The first migration runs `CREATE EXTENSION vector`, which needs permission to create extensions.
+2. Deploy `backend/` from its Dockerfile. Run `alembic upgrade head` as the release command, before new code receives traffic. Health check: `/api/health`.
+3. Import the catalogue from your computer, using the production `DATABASE_URL`, or upload the file to the API host for the import only.
+4. Deploy `frontend/` from its Dockerfile, or to a Next.js host with `frontend` as the root folder. Set `BACKEND_URL`.
+5. Check `https://your-domain/api/health`. It should show `"is_test_data": false`, the expected number of products and `"dense_retrieval": true`.
+
+Without Docker: `uv sync --no-default-groups` then `uvicorn app.main:app` for the API, and `npm ci && npm run build && npm start` for the site.
+
+## Settings
+
+API:
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `APP_ENV` | `development` (`production` in the image) | Production requires `DATABASE_URL`, rejects `*` in CORS and refuses test phones |
+| `DATABASE_URL` | local database | `postgres://` and `postgresql://` both work |
+| `CORS_ORIGINS` | `http://localhost:3000` | Comma-separated. Only matters if browsers call the API directly |
+| `SESSION_COOKIE_SECURE` | `false` | Set to `true` on HTTPS |
+| `LOG_LEVEL` | `INFO` | |
+| `RATE_LIMIT_PER_MINUTE` | `60` | Per visitor, per API process |
+| `RECORD_SEARCH_EVENTS` | `true` | Stores search text without saying who searched |
+| `EMBEDDING_PROVIDER`, `EMBEDDING_MODEL`, `EMBEDDING_REVISION`, `MODEL_CACHE_DIR` | BGE small, pinned | `none` turns off search by meaning |
+| `RERANKER` | `features` | `cross_encoder` was slower and not better. The image does not include its model |
+| `GENERATION_PROVIDER`, `GENERATION_BASE_URL`, `GENERATION_MODEL`, `GENERATION_API_KEY`, `GENERATION_TIMEOUT_SECONDS` | `none` | Optional model |
+| `FORWARDED_ALLOW_IPS` | `127.0.0.1` | Proxies whose `X-Forwarded-For` is trusted |
+
+Site: `BACKEND_URL`, read at run time and never sent to browsers.
+
+`FORWARDED_ALLOW_IPS=*` is safe only if the API is unreachable except through the site, as in the compose file. Your outer proxy must **replace** any `X-Forwarded-For` a visitor sends, or the rate limit can be dodged.
+
+## Updating data
+
+```bash
+cd backend
+uv run python -m scripts.inspect_catalogue        # measure, write nothing
+uv run python -m scripts.import_catalogue         # upsert products, documents and embeddings
+uv run python -m scripts.build_embeddings         # only if embeddings failed or the model changed
+```
+
+Imports can be repeated. Unchanged rows and embeddings are skipped. The API notices a new import on the next search.
+
+## Operations
+
+- `/api/health` returns 503 if the database is down. The shop recovered by itself when the database returned (tested).
+- Back up the database. Carts and sessions exist only there.
+- Nothing removes old sessions or search text yet. Schedule a cleanup that matches your privacy policy.
+- The rate limit counts per process. Use a limit at the proxy if you run several.
