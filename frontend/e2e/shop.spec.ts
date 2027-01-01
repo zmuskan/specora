@@ -21,8 +21,8 @@ test("a sentence becomes filters that can be changed by hand", async ({ page }) 
 
   await openFilters(page);
   // Two quick changes must both count.
-  await page.getByLabel("NFC").check();
-  await page.getByLabel("In stock", { exact: true }).check();
+  await page.getByRole("checkbox", { name: "NFC" }).check();
+  await page.getByRole("checkbox", { name: "In stock" }).check();
   await expect(chips.getByRole("link", { name: /Remove .*stock/i })).toBeVisible();
   await expect(chips.getByRole("link", { name: /Remove .*NFC/ })).toBeVisible();
   await expect(chips.getByRole("link", { name: "Remove Up to ₹30,000" })).toBeVisible();
@@ -33,7 +33,7 @@ test("a sentence becomes filters that can be changed by hand", async ({ page }) 
 
 test("sorting and pages", async ({ page }) => {
   await page.goto("/search");
-  await page.getByLabel("Sort by").selectOption("price_low");
+  await page.getByRole("combobox", { name: "Sort by" }).selectOption("price_low");
   await expect(page).toHaveURL(/sort_by=price_low/);
   const prices = (await results(page).locator(".shelf-label").allTextContents())
     .map((text) => Number(text.replace(/\D/g, ""))).filter(Boolean);

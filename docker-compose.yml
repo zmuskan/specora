@@ -1,0 +1,55 @@
+# The whole shop on one machine. See docs/DEPLOYMENT.md.
+name: specora
+
+services:
+  database:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: specora
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: specora
+    volumes: [database:/var/lib/postgresql/data]
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -U specora -d specora"]
+      interval: 3s
+      retries: 20
+
+  migrate:
+    image: specora-api
+    build: ./backend
+    command: alembic upgrade head
+    environment: &api-environment
+      APP_ENV: ${APP_ENV:-production}
+      DATABASE_URL: postgresql://specora:${POSTGRES_PASSWORD}@database:5432/specora
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000}
+      SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-false}
+      RATE_LIMIT_PER_MINUTE: ${RATE_LIMIT_PER_MINUTE:-60}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      GENERATION_PROVIDER: ${GENERATION_PROVIDER:-none}
+      GENERATION_BASE_URL: ${GENERATION_BASE_URL:-}
+      GENERATION_MODEL: ${GENERATION_MODEL:-}
+      GENERATION_API_KEY: ${GENERATION_API_KEY:-}
+      # Safe here because only the web container can reach the API.
+      FORWARDED_ALLOW_IPS: "*"
+    depends_on:
+      database: { condition: service_healthy }
+
+  api:
+    image: specora-api
+    environment: *api-environment
+    volumes: ["./data:/data:ro"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    restart: unless-stopped
+
+  web:
+    build: ./frontend
+    environment:
+      BACKEND_URL: http://api:8000
+    ports: ["${WEB_PORT:-3000}:3000"]
+    depends_on:
+      api: { condition: service_healthy }
+    restart: unless-stopped
+
+volumes:
+  database:
