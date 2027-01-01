@@ -174,3 +174,39 @@ def latest_import(db: Session) -> CatalogueImport | None:
 
 def catalogue_version(db: Session) -> int:
     return db.scalar(select(func.max(CatalogueImport.id))) or 0
+
+
+def related_products(
+    db: Session,
+    product: Product,
+    limit: int,
+    cheaper: bool = False,
+    constraints: Constraints | None = None,
+) -> list[Product]:
+    """In-stock phones with the same 5G support and a similar price. Needs a listed price.
+
+    `cheaper` looks only below this phone's price, and further down. `constraints` are the
+    shopper's requirements, which still hold.
+    """
+    if product.price is None:
+        return []
+    price = float(product.price)
+    near = (
+        and_(Product.price < product.price, Product.price >= price * 0.6)
+        if cheaper
+        else Product.price.between(price * 0.8, price * 1.2)
+    )
+    query = (
+        select(Product)
+        .join(Spec)
+        .where(
+            Product.is_active, Product.id != product.id, Product.availability == "in_stock", near
+        )
+        .order_by(func.abs(Product.price - product.price), Product.id)
+        .limit(limit)
+    )
+    if product.spec.supports_5g is not None:
+        query = query.where(Spec.supports_5g.is_(product.spec.supports_5g))
+    for requirement in requirements(constraints) if constraints else ():
+        query = query.where(requirement.predicate)
+    return list(db.scalars(query).unique())

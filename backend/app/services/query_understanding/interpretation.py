@@ -13,6 +13,7 @@ Intent = Literal[
     "product_question",
     "guide_question",
     "explain",
+    "similar",
     "greeting",
     "thanks",
     "reset",
@@ -34,10 +35,12 @@ class Interpretation:
     search_text: str = ""
     product_ids: list[str] = field(default_factory=list)
     fields: list[str] = field(default_factory=list)
+    cheaper: bool = False  # lower-priced phones were asked for, not only a lower-price-first order
     clarification: str | None = None
     notes: list[str] = field(default_factory=list)
     fresh: bool = False  # forget the earlier state first
     interpreter: str = "rules"
+    model_failed: bool = False  # a configured model did not give a usable reading
 
     def changes_anything(self) -> bool:
         return bool(

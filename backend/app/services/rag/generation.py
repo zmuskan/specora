@@ -27,6 +27,7 @@ class Answer:
     claims: list[Claim] = field(default_factory=list)
     generated_by: str = "rules"
     rejected: int = 0
+    model_failed: bool = False  # the model gave no usable answer, so the rules wrote this one
 
     @property
     def text(self) -> str:
@@ -64,6 +65,7 @@ def compose(
         ]
     except (ProviderError, KeyError, TypeError) as error:
         log("generation_failed", logging.WARNING, error=str(error)[:80])
+        answer.model_failed = True
         return answer
     good, bad = supported(claims, evidence.items, allowed_numbers, all_titles)
     log(

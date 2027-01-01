@@ -109,6 +109,7 @@ def interpret_message(
         extra = check(data, text)
     except (ProviderError, ValidationError, ValueError, TypeError) as error:
         log("model_interpretation_failed", logging.WARNING, error=type(error).__name__)
+        result.model_failed = True
         return result
     if not extra.changes_anything():
         return result

@@ -497,13 +497,33 @@ def interpret(
     )
 
     # "compare the first two", "which of these has the better battery?"
-    compare = re.search(r"\b(?:compare|comparison|difference|versus|vs)\b", lowered)
+    compare = re.search(
+        r"\b(?:compare|comparison|differences?|versus|vs|trade[- ]?offs?)\b", lowered
+    )
     which = re.search(r"\bwhich (?:one|of (?:these|those|them))\b", lowered)
-    if compare or (which and last_results):
+    # "what about the battery?" asks about the phones just shown. "what about 20,000?" does not.
+    about_them = bool(
+        re.match(r"(?:and |what about|how about)", bare) and fields and not re.search(r"\d", bare)
+    )
+    cheaper = bool(re.search(r"\b(?:cheaper|less expensive|more affordable)\b", lowered))
+
+    alike = re.search(
+        r"\b(?:similar|alternatives?|instead of|comparable|other phones like|(?:something|anything|phones?) like)\b",
+        lowered,
+    )
+    # "cheaper alternatives" on its own changes the order of the current search instead.
+    this = re.search(r"\b(?:like|to|than|instead of) (?:it|this|that)(?: one| phone)?\b", lowered)
+    if len(products) == 1 and (alike or cheaper):
+        return Interpretation("similar", product_ids=products, cheaper=cheaper)
+    if not products and this and last_results and (alike or cheaper):
+        return Interpretation("similar", product_ids=[last_results[0]], cheaper=cheaper)
+    if compare or ((which or about_them) and last_results):
         if len(products) < 2 and last_results:
             count = re.search(rf"\b(?:first|top)\s+{COUNT}\b", lowered)
             wanted = min(_count(count.group(1)) if count else 3, 3)
             products = list(dict.fromkeys([*products, *last_results]))[: max(wanted, 2)]
+        if cheaper and "price" not in fields:
+            fields = ["price", *fields]
         if len(products) >= 2:
             return Interpretation("compare", product_ids=products[:3], fields=fields)
         if compare:
@@ -511,6 +531,16 @@ def interpret(
                 "clarify",
                 clarification="Which phones should I compare? Name two or three, or search first.",
             )
+    if which and not last_results and not products and fields:
+        return Interpretation(
+            "clarify",
+            clarification="I have no phones in front of me to weigh up. Tell me what you need, or "
+            "name two to compare.",
+        )
+    if products and re.match(r"why\b", bare):
+        return Interpretation("explain", product_ids=products[:1])
+    if about_them and last_results and not products:
+        return Interpretation("product_question", product_ids=[last_results[0]], fields=fields)
     if products and (question or fields):
         return Interpretation("product_question", product_ids=products[:3], fields=fields)
     if question and not products:
@@ -529,6 +559,7 @@ def interpret(
         if it and last_results and fields and re.match(r"(?:does|is|has|how|what)\b", bare):
             return Interpretation("product_question", product_ids=[last_results[0]], fields=fields)
 
+    result.cheaper = cheaper
     _flag_rules(message)
     _spec_rules(message)
     _money_rules(message)

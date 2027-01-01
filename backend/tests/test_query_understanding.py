@@ -251,3 +251,36 @@ def test_model_can_add_what_the_rules_missed_but_not_override_them():
     assert result.set_constraints["max_price"] == 20000
     assert result.add_preferences == ["battery"]
     assert result.interpreter == "rules+fake"
+
+
+@pytest.mark.parametrize(
+    ("text", "last", "intent", "ids", "fields"),
+    [
+        ("which one has the better battery?", ["P1", "P2"], "compare", ["P1", "P2"], "battery_mah"),
+        ("what about the camera?", ["P1", "P2"], "compare", ["P1", "P2"], "main_camera_mp"),
+        ("which one is cheaper?", ["P1", "P2"], "compare", ["P1", "P2"], "price"),
+        ("what is the trade-off?", ["P1", "P2"], "compare", ["P1", "P2"], None),
+        ("alternatives to the aster pro 5g", [], "similar", ["P3"], None),
+        ("something cheaper than this one", ["P2", "P1"], "similar", ["P2"], None),
+        ("why is the aster pro 5g here?", ["P1"], "explain", ["P3"], None),
+        ("which one has the better battery?", [], "clarify", [], None),
+    ],
+)
+def test_follow_ups_about_phones_already_shown(text, last, intent, ids, fields):
+    result = read(text, last)
+    assert (result.intent, result.product_ids) == (intent, ids)
+    assert fields is None or fields in result.fields
+
+
+def test_a_follow_up_with_a_number_is_still_a_requirement():
+    assert read("what about under 15000?", ["P1", "P2"]).set_constraints == {"max_price": 15000}
+
+
+def test_cheaper_alternatives_keep_every_requirement():
+    state = chat("under 30000 with 8GB RAM", "only Aster", "show me cheaper alternatives")
+    assert state.constraints.active() == {
+        "max_price": 30000,
+        "min_ram_gb": 8,
+        "brands_include": ["Aster"],
+    }
+    assert state.sort_by == "price_low"

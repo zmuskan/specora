@@ -198,3 +198,49 @@ def test_model_cannot_change_which_phones_are_returned(db, settings, monkeypatch
     reply = respond(db, settings, "phones under 20000", ShoppingState())
     assert reply.products == plain.products
     assert reply.answer.text == plain.answer.text
+
+
+def test_the_shoppers_conversation_from_the_brief(db, settings):
+    """Budget and RAM, then a brand, then the batteries, then cheaper phones."""
+    wanted = {"max_price": 30000, "min_ram_gb": 8}
+    first = respond(db, settings, "I need a phone under ₹30,000 with 8GB RAM.", ShoppingState())
+    assert first.products and first.state.constraints.active() == wanted
+    wanted["brands_include"] = ["Cedar"]
+    brand = respond(db, settings, "Only Cedar.", first.state)
+    assert brand.state.constraints.active() == wanted
+    assert {p.brand for p in brand.products} == {"Cedar"}
+    battery = respond(db, settings, "Which one has the better battery?", brand.state)
+    assert battery.intent == "compare" and battery.compare_ids == brand.state.last_results
+    assert {e.field for e in battery.evidence.items} == {"battery_mah"}
+    cheaper = respond(db, settings, "Show me cheaper alternatives.", battery.state)
+    assert cheaper.state.constraints.active() == wanted
+    prices = [p.price for p in cheaper.products]
+    assert prices == sorted(prices)
+
+
+def test_alternatives_to_a_phone_keep_requirements_and_leave_it_out(db, settings):
+    state = ShoppingState(constraints={"min_ram_gb": 8})
+    reply = respond(db, settings, "something cheaper than the Alder Pro 4G", state)
+    assert reply.intent == "similar" and reply.products
+    original = next(p for p in db.query(Product) if p.title == "Alder Pro 4G")
+    for found in reply.products:
+        assert found.price < original.price and found.spec.ram_gb >= 8
+        assert found.availability == "in_stock"
+    assert reply.state.constraints == state.constraints
+
+
+def test_a_failed_model_is_reported_and_asked_once(db, settings, monkeypatch):
+    class Down:
+        name, calls = "down", 0
+
+        def complete_json(self, system, user):
+            self.calls += 1
+            raise ProviderError("timeout")
+
+    down = Down()
+    plain = respond(db, settings, "something zippy under 20000", ShoppingState())
+    monkeypatch.setattr(assistant, "get_generation_provider", lambda _: down)
+    reply = respond(db, settings, "something zippy under 20000", ShoppingState())
+    assert down.calls == 1
+    assert reply.notes[-1] == assistant.MODEL_UNAVAILABLE
+    assert (reply.products, reply.answer.text) == (plain.products, plain.answer.text)

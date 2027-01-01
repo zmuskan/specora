@@ -9,7 +9,12 @@ from app.api.deps import Config, Db
 from app.core.errors import ApiError
 from app.models import Product, ProductEmbedding
 from app.models import ProductSpecification as Spec
-from app.repositories.products import filter_products, get_products, latest_import
+from app.repositories.products import (
+    filter_products,
+    get_products,
+    latest_import,
+    related_products,
+)
 from app.schemas.api import (
     BrandCount,
     CatalogueInfo,
@@ -95,27 +100,6 @@ def products(
     )
 
 
-def _related(db, product: Product) -> list[Product]:
-    """Phones with a similar price and the same 5G support. Needs a listed price."""
-    if product.price is None:
-        return []
-    query = (
-        select(Product)
-        .join(Spec)
-        .where(
-            Product.is_active,
-            Product.id != product.id,
-            Product.availability == "in_stock",
-            Product.price.between(float(product.price) * 0.8, float(product.price) * 1.2),
-        )
-        .order_by(func.abs(Product.price - product.price), Product.id)
-        .limit(RELATED)
-    )
-    if product.spec.supports_5g is not None:
-        query = query.where(Spec.supports_5g.is_(product.spec.supports_5g))
-    return list(db.scalars(query).unique())
-
-
 @router.get("/products/{product_id}", response_model=ProductDetail, tags=["catalogue"])
 def product(
     db: Db, product_id: Annotated[str, Path(pattern=r"^[A-Za-z0-9._-]{1,64}$")]
@@ -123,7 +107,7 @@ def product(
     found = get_products(db, [product_id])
     if not found:
         raise ApiError(404, "product_not_found", "That phone is not in the catalogue.")
-    return detail(found[0], _related(db, found[0]), *standing(db, found[0]))
+    return detail(found[0], related_products(db, found[0], RELATED), *standing(db, found[0]))
 
 
 @router.get("/categories", response_model=list[Category], tags=["catalogue"])
