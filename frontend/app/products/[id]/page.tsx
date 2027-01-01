@@ -7,12 +7,14 @@ import { OpenShoppie } from "@/components/assistant/open-shoppie";
 import { SectionHeading } from "@/components/common/section-heading";
 import { Gallery } from "@/components/products/gallery";
 import { Price } from "@/components/products/price";
-import { AddToCart, CompareToggle } from "@/components/products/product-actions";
+import { AddToCart, CompareToggle, InCart } from "@/components/products/product-actions";
 import { ProductCard } from "@/components/products/product-card";
 import { RememberView } from "@/components/products/recently-viewed";
 import { SpecRow } from "@/components/products/spec-row";
 import { Specifications, WhyThisPhone } from "@/components/products/specifications";
 import { Stock } from "@/components/products/stock";
+import { BackToResults } from "@/components/search/back-to-results";
+import { ShareProduct } from "@/components/search/share-page-state";
 import { ApiError } from "@/lib/api";
 import { modelName } from "@/lib/brand";
 import { brandHref } from "@/lib/search-state";
@@ -48,10 +50,12 @@ export default async function ProductPage({ params }: Props) {
   return (
     <div className="page pt-4 lg:pt-6">
       <RememberView id={product.id} title={product.title} brand={product.brand} image_url={product.image_url} />
+      <ShareProduct id={product.id} />
       <nav aria-label="Breadcrumb" className="text-caption text-charcoal">
         <Link href="/search" className="inline-flex min-h-9 items-center transition-colors hover:text-ink">All phones</Link>
         <span aria-hidden="true" className="px-2 text-grey">/</span>
         <Link href={brandHref(product.brand)} className="inline-flex min-h-9 items-center transition-colors hover:text-ink">{product.brand}</Link>
+        <BackToResults />
       </nav>
 
       <div className="mt-2 grid gap-x-12 gap-y-9 lg:grid-cols-12 xl:gap-x-20">
@@ -70,6 +74,7 @@ export default async function ProductPage({ params }: Props) {
             <AddToCart product={product} primary />
             <CompareToggle product={product} primary />
           </div>
+          <InCart id={product.id} />
           <p className="mt-3 text-caption text-charcoal">This is a demonstration. Nothing can be bought.</p>
           <h2 className="label mt-10">At a glance</h2>
           <dl className="mt-2 text-sm">
@@ -83,9 +88,9 @@ export default async function ProductPage({ params }: Props) {
       <Specifications product={product} />
 
       {product.related.length > 0 && (
-        <section className="section">
+        <section className={`section ${product.related.length < 3 ? "grid gap-x-6 lg:grid-cols-2" : ""}`}>
           <SectionHeading title="At a similar price" note={`In stock, within 20% of ${product.price_display}, with the same 5G support.`} />
-          <ul className="mt-9 grid grid-cols-2 gap-x-4 gap-y-12 sm:gap-x-6 lg:grid-cols-4">
+          <ul className={`grid grid-cols-2 gap-x-4 gap-y-12 sm:gap-x-6 ${product.related.length < 3 ? "max-lg:mt-9" : "mt-9 lg:grid-cols-4"}`}>
             {product.related.map((item) => <li key={item.id}><ProductCard product={item} /></li>)}
           </ul>
         </section>

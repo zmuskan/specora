@@ -8,6 +8,7 @@ import { OpenShoppie } from "@/components/assistant/open-shoppie";
 import { ArrowIcon } from "@/components/common/icons";
 import { MessagePanel } from "@/components/common/message-panel";
 import { MoreLink, SectionHeading } from "@/components/common/section-heading";
+import { TryAgain } from "@/components/common/try-again";
 import { ProductCard } from "@/components/products/product-card";
 import { ILLUSTRATION_NOTE } from "@/components/products/product-image";
 import { RecentlyViewed } from "@/components/products/recently-viewed";
@@ -30,7 +31,9 @@ const SHELVES: { sort: SortBy; reason: string; title: string; note: string; spec
 const shelf = (sort: SortBy) => load("/products", { query: new URLSearchParams({ sort_by: sort, in_stock: "true", page_size: "8" }) });
 const inStock = { ...EMPTY_STATE, constraints: { ...EMPTY_STATE.constraints, in_stock: true } };
 
-/** The first phone from each shelf. One that leads two shelves is shown once. */
+const FEATURED = 3;
+
+/** The first phone from each shelf, up to three. One that leads two shelves is shown once. */
 function pickFeatured(shelves: Product[][]): { product: Product; reason: string }[] {
   const seen = new Set<string>();
   return shelves.flatMap((items, index) => {
@@ -38,7 +41,7 @@ function pickFeatured(shelves: Product[][]): { product: Product; reason: string 
     if (!product || seen.has(product.id)) return [];
     seen.add(product.id);
     return [{ product, reason: SHELVES[index]!.reason }];
-  });
+  }).slice(0, FEATURED);
 }
 
 function Hero() {
@@ -55,8 +58,8 @@ function Hero() {
           <div className="mt-2.5"><SearchShortcuts /></div>
         </div>
       </div>
-      <div className="relative aspect-square overflow-hidden bg-paper sm:aspect-[6/5] lg:aspect-auto">
-        <Image src={hero} alt="Illustration of two unbranded phones on stone blocks in window light" fill priority placeholder="blur" sizes="(min-width: 64rem) 50vw, 100vw" className="object-cover object-[50%_62%]" />
+      <div className="fit fit-shown relative aspect-square overflow-hidden bg-paper sm:aspect-[8/7] [--fit-arm:1.5rem] [--fit-color:var(--color-charcoal)] [--fit-rest:1.25rem] lg:aspect-auto lg:[--fit-rest:2rem]">
+        <Image src={hero} alt="Illustration of two unbranded phones on stone blocks in window light" fill priority placeholder="blur" sizes="(min-width: 64rem) 50vw, 100vw" className="object-cover object-[50%_50%] lg:object-[50%_58%]" />
       </div>
     </section>
   );
@@ -90,7 +93,7 @@ function Discovery({ categories }: { categories: Category[] }) {
 function ShoppieIntroduction() {
   return (
     <section className="on-dark section grid bg-studio text-white lg:grid-cols-2">
-      <div className="relative aspect-[5/4] overflow-hidden lg:order-2 lg:aspect-auto lg:min-h-[38rem]">
+      <div className="fit fit-shown relative aspect-[5/4] overflow-hidden [--fit-arm:1.5rem] [--fit-color:rgb(255_255_255/0.45)] [--fit-rest:1.25rem] lg:order-2 lg:[--fit-rest:2rem] lg:aspect-auto lg:min-h-[38rem]">
         <Image src={studio} alt="" fill sizes="(min-width: 64rem) 50vw, 100vw" className="object-cover object-[60%_30%]" />
       </div>
       <div className="flex items-center px-5 pb-16 pt-10 sm:px-8 lg:px-12 lg:py-24 2xl:pl-[max(4rem,calc((100vw-90rem)/2+4rem))]">
@@ -102,7 +105,7 @@ function ShoppieIntroduction() {
           <ul className="mt-9 border-t border-white/20">
             {QUESTIONS.map((question) => (
               <li key={question}>
-                <OpenShoppie question={question} className="group/ask flex min-h-14 w-full items-center justify-between gap-4 border-b border-white/20 text-left transition-colors hover:border-white">
+                <OpenShoppie question={question} fresh className="group/ask flex min-h-14 w-full items-center justify-between gap-4 border-b border-white/20 text-left transition-colors hover:border-white">
                   {question}
                   <ArrowIcon className="size-4.5 text-white/60 transition-[translate,color] group-hover/ask:translate-x-1 group-hover/ask:text-white" />
                 </OpenShoppie>
@@ -145,7 +148,7 @@ export default async function HomePage() {
     <>
       <Hero />
       {!data && (
-        <div className="page section"><MessagePanel title="We can't show phones right now">Please try again in a moment.</MessagePanel></div>
+        <div className="page section"><MessagePanel title="We can't show phones right now" actions={<TryAgain />}>Please try again in a moment.</MessagePanel></div>
       )}
       {data && featured.length === 0 && data[0].length === 0 && (
         <div className="page section"><MessagePanel title="The shelves are empty">No catalogue has been imported yet.</MessagePanel></div>
@@ -159,7 +162,11 @@ export default async function HomePage() {
             more={{ href: "/search", label: "See every phone" }}
           />
           <ul className="reveal mt-9 grid grid-cols-2 gap-x-4 gap-y-12 sm:gap-x-6 lg:grid-cols-4">
-            {featured.map(({ product, reason }) => <li key={product.id}><ProductCard product={product} reason={reason} /></li>)}
+            {featured.map(({ product, reason }, index) => (
+              <li key={product.id} className={index === 0 && featured.length === FEATURED ? "col-span-2" : ""}>
+                <ProductCard product={product} reason={reason} lead={index === 0 && featured.length === FEATURED} />
+              </li>
+            ))}
           </ul>
           <p className="mt-8 text-caption text-charcoal">{ILLUSTRATION_NOTE}</p>
         </section>
@@ -168,14 +175,14 @@ export default async function HomePage() {
         <>
           <ShoppieIntroduction />
           <section className="page section">
-            <h2 className="sr-only">Browse by one detail</h2>
-            <div className="reveal grid gap-x-12 gap-y-14 md:grid-cols-2 xl:grid-cols-4">
+            <SectionHeading title="One detail at a time." note="Every phone in stock, put in order by a single listed value." />
+            <div className="reveal mt-10 grid gap-x-12 gap-y-14 md:grid-cols-2 xl:grid-cols-4">
               {SHELVES.map((item, index) => <Shelf key={item.sort} shelf={item} items={shelves[index] ?? []} />)}
             </div>
           </section>
           <section className="page section">
             <div className="grid items-center bg-paper lg:grid-cols-12">
-              <div className="relative aspect-[3/2] overflow-hidden lg:order-2 lg:col-span-8">
+              <div className="fit fit-shown relative aspect-[3/2] overflow-hidden [--fit-arm:1.25rem] [--fit-rest:1.25rem] lg:order-2 lg:col-span-8">
                 <Image src={trio} alt="Illustration of three unbranded phones side by side" fill sizes="(min-width: 64rem) 60vw, 100vw" className="object-cover" />
               </div>
               <div className="px-5 py-10 sm:px-8 lg:col-span-4 lg:px-10">

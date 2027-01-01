@@ -11,13 +11,16 @@ import type { CheckoutPreview } from "@/types/api";
 
 export function CheckoutView() {
   const [preview, setPreview] = useState<CheckoutPreview | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
+  const [problem, setProblem] = useState<{ empty: boolean; message: string } | null>(null);
 
   const reload = useCallback(
     () =>
       api.checkoutPreview().then(
         (next) => { setPreview(next); setProblem(null); },
-        (error: unknown) => setProblem(error instanceof ApiError ? error.message : "The preview could not be loaded."),
+        (error: unknown) => setProblem({
+          empty: error instanceof ApiError && error.status >= 400 && error.status < 500 && error.status !== 429,
+          message: error instanceof ApiError ? error.message : "The preview could not be loaded.",
+        }),
       ),
     [],
   );
@@ -25,8 +28,13 @@ export function CheckoutView() {
 
   if (problem) {
     return (
-      <MessagePanel title="Nothing to preview" actions={<><button type="button" className="button-quiet" onClick={() => void reload()}>Try again</button><Link href="/search" className="button-primary">Browse phones</Link></>}>
-        {problem}
+      <MessagePanel title={problem.empty ? "Nothing to preview" : "We couldn't load the preview"}
+        actions={
+          problem.empty
+            ? <Link href="/search" className="button-primary">Browse phones</Link>
+            : <><button type="button" className="button-primary" onClick={() => void reload()}>Try again</button><Link href="/cart" className="button-quiet">Back to cart</Link></>
+        }>
+        {problem.message}
       </MessagePanel>
     );
   }

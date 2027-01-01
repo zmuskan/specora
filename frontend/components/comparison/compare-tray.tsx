@@ -6,9 +6,10 @@ import { usePathname } from "next/navigation";
 import { CloseIcon } from "@/components/common/icons";
 import { ProductImage } from "@/components/products/product-image";
 import { MAX_COMPARE, useShop } from "@/hooks/use-shop";
+import { compareHref } from "@/lib/compare";
 
 export function CompareTray() {
-  const { compare, clearCompare, toggleCompare, assistantOpen } = useShop();
+  const { compare, setCompare, toggleCompare, assistantOpen } = useShop();
   const path = usePathname();
   if (compare.length === 0 || path === "/compare" || assistantOpen) return null;
   return (
@@ -24,9 +25,9 @@ export function CompareTray() {
           ))}
           <li className="self-center whitespace-nowrap text-sm text-charcoal md:hidden">{compare.length} of {MAX_COMPARE} chosen</li>
         </ul>
-        <button type="button" onClick={clearCompare} className="text-link min-h-11 px-1 text-sm">Clear</button>
+        <button type="button" onClick={() => setCompare([])} className="text-link min-h-11 px-1 text-sm">Clear</button>
         {compare.length > 1 ? (
-          <Link href={`/compare?ids=${compare.map((item) => encodeURIComponent(item.id)).join(",")}`} className="button-primary">Compare</Link>
+          <Link href={compareHref(compare)} className="button-primary">Compare</Link>
         ) : (
           <span className="text-sm text-charcoal max-sm:hidden">Choose one more</span>
         )}

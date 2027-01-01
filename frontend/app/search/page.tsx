@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { MessagePanel } from "@/components/common/message-panel";
+import { TryAgain } from "@/components/common/try-again";
 import { FilterDrawer, FilterSidebar } from "@/components/filters/filter-panel";
 import { ILLUSTRATION_NOTE } from "@/components/products/product-image";
 import { ActiveFilters } from "@/components/search/active-filters";
@@ -12,7 +13,7 @@ import { SearchField } from "@/components/search/search-field";
 import { SharePageState } from "@/components/search/share-page-state";
 import { SortSelect } from "@/components/search/sort-select";
 import { ApiError } from "@/lib/api";
-import { activeChips, readSearchParams, stateToParams } from "@/lib/search-state";
+import { activeChips, readSearchParams, searchHref } from "@/lib/search-state";
 import { load } from "@/lib/server-api";
 
 export const metadata: Metadata = { title: "Search phones" };
@@ -20,8 +21,11 @@ export const metadata: Metadata = { title: "Search phones" };
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
 export default async function SearchPage({ searchParams }: Props) {
-  const params = readSearchParams(await searchParams);
-  const asked = params.get("interpret") === "false" ? null : params.get("q");
+  const raw = await searchParams;
+  const params = readSearchParams(raw);
+  // Once a filter is changed by hand, the address holds the filters and the sentence they came from.
+  const changed = params.get("interpret") === "false";
+  const asked = (changed ? [raw.asked].flat()[0]?.slice(0, 500) : params.get("q")?.trim()) || null;
   let result, options;
   try {
     [result, options] = await Promise.all([load("/search", { query: params }), load("/filters")]);
@@ -32,7 +36,12 @@ export default async function SearchPage({ searchParams }: Props) {
       <div className="page pt-10">
         <MessagePanel
           title={invalid ? "That search link isn't valid" : error.status === 429 ? "That was a lot of searches" : "We couldn't search just now"}
-          actions={<Link href="/search" className="button-primary">See all phones</Link>}
+          actions={
+            <>
+              {!invalid && <TryAgain />}
+              <Link href="/search" className={invalid ? "button-primary" : "button-quiet"}>See all phones</Link>
+            </>
+          }
         >
           {invalid ? "One of its filters has a value we can't use." : error.message}
         </MessagePanel>
@@ -40,19 +49,22 @@ export default async function SearchPage({ searchParams }: Props) {
     );
   }
 
-  const chips = activeChips(result.state, result.filters);
+  const chips = activeChips(result.state, result.filters, asked);
   const narrowed = chips.length > 0;
   const { total } = result;
   const matches = narrowed || asked;
   return (
     <div className="page pt-8 lg:pt-12">
-      <SharePageState state={{ ...result.state, last_results: result.items.slice(0, 10).map((item) => item.product.id) }} />
+      <SharePageState
+        state={{ ...result.state, last_results: result.items.slice(0, 10).map((item) => item.product.id) }}
+        labels={chips.map((chip) => chip.label)} total={total} asked={asked}
+      />
       <div className="grid items-end gap-x-12 gap-y-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,28rem)]">
         <div>
           <h1 className="title wrap-anywhere">{asked ? <em>“{asked}”</em> : narrowed ? "Phones that fit" : "Find your next phone."}</h1>
           <p role="status" className="mt-2 text-charcoal">
             {result.status === "clarification" ? "One question first."
-              : matches ? `${total} ${total === 1 ? "phone matches" : "phones match"} your search.`
+              : matches ? `${total} ${total === 1 ? "phone matches" : "phones match"} your search${asked && changed ? ", with your changes" : ""}.`
               : `${total} phones in the catalogue.`}
           </p>
         </div>
@@ -61,15 +73,15 @@ export default async function SearchPage({ searchParams }: Props) {
       </div>
 
       <div className="mt-8 flex gap-12 border-t border-hairline pt-6 lg:mt-10 lg:pt-8 xl:gap-16">
-        <FilterSidebar state={result.state} options={options} />
+        <FilterSidebar state={result.state} options={options} asked={asked} />
         <section aria-label="Results" className="@container min-w-0 flex-1">
           <div className="flex items-center justify-between gap-4 lg:hidden">
-            <FilterDrawer state={result.state} options={options} count={result.filters.length} total={total} />
-            {total > 1 && <SortSelect state={result.state} />}
+            <FilterDrawer state={result.state} options={options} asked={asked} count={result.filters.length} total={total} />
+            {total > 1 && <SortSelect state={result.state} asked={asked} />}
           </div>
           <div className="flex items-start justify-between gap-6 max-lg:mt-4 max-lg:empty:hidden">
             <ActiveFilters chips={chips} />
-            {total > 1 && <div className="ml-auto hidden shrink-0 lg:block"><SortSelect state={result.state} /></div>}
+            {total > 1 && <div className="ml-auto hidden shrink-0 lg:block"><SortSelect state={result.state} asked={asked} /></div>}
           </div>
           {result.notes.map((note) => <p key={note} className="mt-3 text-sm text-charcoal">{note}</p>)}
           {result.clarification && result.status !== "clarification" && (
@@ -84,7 +96,10 @@ export default async function SearchPage({ searchParams }: Props) {
               </MessagePanel>
             </div>
           )}
-          {result.status === "no_results" && (
+          {result.catalogue_size === 0 && (
+            <div className="mt-6"><MessagePanel title="The shelves are empty">No catalogue has been imported yet, so there is nothing to search.</MessagePanel></div>
+          )}
+          {result.status === "no_results" && result.catalogue_size > 0 && (
             <div className="mt-6">
               <MessagePanel title="Nothing matches all of that" actions={<Link href="/search" className="button-quiet">Clear everything</Link>}>
                 {result.message} {narrowed && "Remove a filter above to widen the search."}
@@ -93,19 +108,19 @@ export default async function SearchPage({ searchParams }: Props) {
           )}
           {result.status === "success" && result.items.length === 0 && (
             <div className="mt-6">
-              <MessagePanel title="There is no such page" actions={<Link href={`/search?${stateToParams(result.state)}`} className="button-quiet">Go to page 1</Link>} />
+              <MessagePanel title="There is no such page" actions={<Link href={searchHref(result.state, asked)} className="button-quiet">Go to page 1</Link>} />
             </div>
           )}
           {result.items.length > 0 && (
             <>
               {/* Columns follow the room there is, which shrinks when Shoppie is open. */}
               <ul className="mt-5 grid grid-cols-2 gap-x-4 gap-y-12 @2xl:grid-cols-3 @2xl:gap-x-6 @2xl:gap-y-16 @6xl:grid-cols-4">
-                {result.items.map((item, index) => <li key={item.product.id}><ResultCard item={item} explain={narrowed} eager={index < 3} /></li>)}
+                {result.items.map((item, index) => <li key={item.product.id}><ResultCard item={item} explain={narrowed} best={index === 0 && result.page === 1 && narrowed && result.state.sort_by === "recommended"} eager={index < 3} /></li>)}
               </ul>
               <p className="mt-12 text-caption text-charcoal">{ILLUSTRATION_NOTE}</p>
             </>
           )}
-          <Pagination page={result.page} pageSize={result.page_size} total={total} params={stateToParams(result.state)} />
+          <Pagination page={result.page} pageSize={result.page_size} total={total} params={new URLSearchParams(searchHref(result.state, asked).split("?")[1])} />
         </section>
       </div>
     </div>

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { CloseIcon, PlusIcon } from "@/components/common/icons";
 import { Evidence } from "@/components/products/evidence";
@@ -9,8 +9,10 @@ import { Price } from "@/components/products/price";
 import { AddToCart } from "@/components/products/product-actions";
 import { ILLUSTRATION_NOTE, ProductImage } from "@/components/products/product-image";
 import { Stock } from "@/components/products/stock";
+import { useLastSearch } from "@/components/search/back-to-results";
 import { MAX_COMPARE, useShop } from "@/hooks/use-shop";
 import { modelName } from "@/lib/brand";
+import { compareHref } from "@/lib/compare";
 import { CAVEATS, groupSpecs } from "@/lib/spec-groups";
 import type { CompareResponse } from "@/types/api";
 
@@ -35,32 +37,29 @@ function marks(row: Row): (string | null)[] {
 }
 
 export function CompareTable({ data }: { data: CompareResponse }) {
-  const { compare, toggleCompare } = useShop();
+  const { setCompare } = useShop();
+  const lastSearch = useLastSearch();
   const [onlyDifferences, setOnlyDifferences] = useState(false);
   const { products } = data;
-  const groups = groupSpecs(onlyDifferences ? data.rows.filter((row) => row.differs) : data.rows)
+  // A comparison opened from a link or by Shoppie becomes the shopper's own list, so "Add a phone" adds to it.
+  useEffect(() => setCompare(data.products.map(({ id, title }) => ({ id, title }))), [data, setCompare]);
+  // A row with nothing in it is named once below the table instead.
+  const blank = data.rows.filter((row) => row.values.every((value) => value === NOT_LISTED));
+  const groups = groupSpecs(data.rows.filter((row) => !blank.includes(row) && (row.differs || !onlyDifferences)))
     .map((group) => ({ ...group, specs: group.specs.filter((row) => row.key !== "availability") }))
     .filter((group) => group.specs.length > 0);
-  const without = (id: string) => `/compare?ids=${products.filter((p) => p.id !== id).map((p) => encodeURIComponent(p.id)).join(",")}`;
+  const without = (id: string) => products.filter((product) => product.id !== id);
   const sticky = "sticky left-0 z-10 bg-porcelain pr-3 text-left font-normal sm:pr-6";
   return (
     <>
-      {data.summary.claims.length > 0 && (
-        <section className="mb-10 grid gap-x-12 gap-y-3 border-y border-hairline py-6 lg:grid-cols-12">
-          <h2 className="font-semibold lg:col-span-3">What sets them apart</h2>
-          <div className="lg:col-span-9">
-            <ul className="space-y-1.5">{data.summary.claims.map((claim) => <li key={claim.text}>{claim.text}</li>)}</ul>
-            <div className="mt-1.5"><Evidence answer={data.summary} /></div>
-          </div>
-        </section>
-      )}
       <div className="flex flex-wrap items-center justify-between gap-x-8">
         <label className="flex min-h-11 w-fit items-center gap-3 text-sm font-medium">
           <input type="checkbox" className="check" checked={onlyDifferences} onChange={(event) => setOnlyDifferences(event.target.checked)} />
-          Show only what differs
+          Show only differences
         </label>
-        {products.length < MAX_COMPARE && <Link href="/search" className="inline-flex min-h-11 items-center gap-2 text-sm font-medium transition-colors hover:text-forest"><PlusIcon className="size-4" />Add a phone</Link>}
+        {products.length < MAX_COMPARE && <Link href={lastSearch ?? "/search"} className="inline-flex min-h-11 items-center gap-2 text-sm font-medium transition-colors hover:text-forest"><PlusIcon className="size-4" />Add a phone</Link>}
       </div>
+      {products.length > 2 && <p className="text-caption text-charcoal sm:hidden">Swipe the table sideways for the third phone.</p>}
       <div className="mt-3 overflow-x-auto" tabIndex={0} role="region" aria-label="Comparison table">
         <table className={`w-full table-fixed border-collapse text-left ${products.length > 2 ? "min-w-[30rem] sm:min-w-[38rem]" : ""}`}>
           <colgroup><col className="w-24 sm:w-[22%]" />{products.map((product) => <col key={product.id} />)}</colgroup>
@@ -69,17 +68,19 @@ export function CompareTable({ data }: { data: CompareResponse }) {
               <td className={sticky} />
               {products.map((product) => (
                 <th key={product.id} scope="col" className="px-1.5 pb-6 font-normal sm:px-3">
-                  <div className="relative">
-                    <div className="aspect-[4/5] max-h-80 w-full overflow-hidden bg-paper"><ProductImage product={product} sizes="(min-width: 48rem) 26rem, 50vw" decorative /></div>
+                  <div>
+                    <div className="fit fit-shown aspect-[4/5] max-h-80 w-full overflow-hidden bg-paper max-sm:[--fit-rest:0.5rem]"><ProductImage product={product} sizes="(min-width: 48rem) 26rem, 50vw" decorative /></div>
+                  </div>
+                  <div className="mt-3 flex items-center justify-between gap-2">
+                    <span className="text-caption text-charcoal">{product.brand}</span>
                     <Link
-                      href={without(product.id)} aria-label={`Remove ${product.title} from the comparison`}
-                      onClick={() => compare.some((item) => item.id === product.id) && toggleCompare({ id: product.id, title: product.title })}
-                      className="absolute right-0 top-0 inline-flex size-11 items-center justify-center text-charcoal transition-colors hover:text-ink"
+                      href={compareHref(without(product.id))} aria-label={`Remove ${product.title} from the comparison`}
+                      onClick={() => setCompare(without(product.id).map(({ id, title }) => ({ id, title })))}
+                      className="-mr-2.5 inline-flex size-11 items-center justify-center text-charcoal transition-colors hover:text-ink"
                     >
                       <CloseIcon className="size-4.5" />
                     </Link>
                   </div>
-                  <span className="mt-4 block text-caption text-charcoal">{product.brand}</span>
                   <Link href={`/products/${product.id}`} aria-label={product.title} className="block font-serif text-xl leading-tight tracking-[-0.01em] transition-colors hover:text-forest sm:text-[1.75rem]">{modelName(product.title, product.brand)}</Link>
                   <span className="mt-2 flex flex-wrap items-baseline gap-x-4"><Price value={product.price_display} /><Stock availability={product.availability} /></span>
                   <span className="mt-4 block max-w-56"><AddToCart product={product} /></span>
@@ -112,8 +113,18 @@ export function CompareTable({ data }: { data: CompareResponse }) {
         </table>
       </div>
       <p className="mt-6 max-w-[70ch] text-caption text-charcoal">
+        {blank.length > 0 && `Not listed for any of these phones: ${blank.map((row) => row.label.toLowerCase()).join(", ")}. `}
         Values in bold differ. “Not listed” means the catalogue has no value, not that the phone lacks the feature. {ILLUSTRATION_NOTE}
       </p>
+      {data.summary.claims.length > 0 && (
+        <section className="mt-14 grid gap-x-12 gap-y-3 border-y border-hairline py-6 lg:grid-cols-12">
+          <h2 className="font-semibold lg:col-span-3">What sets them apart</h2>
+          <div className="lg:col-span-9">
+            <ul className="space-y-1.5">{data.summary.claims.map((claim) => <li key={claim.text}>{claim.text}</li>)}</ul>
+            <div className="mt-1.5"><Evidence answer={data.summary} /></div>
+          </div>
+        </section>
+      )}
     </>
   );
 }

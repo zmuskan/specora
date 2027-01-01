@@ -2,16 +2,19 @@
 
 import { useEffect } from "react";
 
-import { useShop } from "@/hooks/use-shop";
-import type { ShoppingState } from "@/types/api";
+import { useShop, type Shopping } from "@/hooks/use-shop";
 
-/** Lets Shoppie see the filters on this page. */
-export function SharePageState({ state }: { state: ShoppingState }) {
-  const { setPageState } = useShop();
-  const serialised = JSON.stringify(state);
-  useEffect(() => {
-    setPageState(JSON.parse(serialised) as ShoppingState);
-    return () => setPageState(null);
-  }, [serialised, setPageState]);
+/** Tells Shoppie what the results page is showing. */
+export function SharePageState(props: Shopping) {
+  const { setShopping } = useShop();
+  const serialised = JSON.stringify(props);
+  useEffect(() => setShopping(JSON.parse(serialised) as Shopping), [serialised, setShopping]);
+  return null;
+}
+
+/** On a product page "it" means this phone. The shopper's requirements stay as they were. */
+export function ShareProduct({ id }: { id: string }) {
+  const { lookAt } = useShop();
+  useEffect(() => lookAt(id), [id, lookAt]);
   return null;
 }

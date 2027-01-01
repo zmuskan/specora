@@ -2,7 +2,7 @@ import "server-only";
 
 import { headers } from "next/headers";
 
-import { ApiError, readResponse, type ServerData } from "./api";
+import { failure, readResponse, type ServerData } from "./api";
 
 export const backendUrl = () => (process.env.BACKEND_URL ?? "http://localhost:8000").replace(/\/$/, "");
 
@@ -26,8 +26,8 @@ export async function load<K extends keyof ServerData>(
       cache: "no-store",
       signal: AbortSignal.timeout(15_000),
     });
-  } catch {
-    throw new ApiError(503, "unavailable", "The shop is temporarily unavailable. Please try again in a moment.");
+  } catch (error) {
+    throw failure(error, "The shop is temporarily unavailable. Please try again in a moment.");
   }
-  return readResponse<ServerData[K]>(response);
+  return readResponse<ServerData[K]>(response, route);
 }

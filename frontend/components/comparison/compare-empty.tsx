@@ -4,6 +4,7 @@ import Link from "next/link";
 
 import { MessagePanel } from "@/components/common/message-panel";
 import { useShop } from "@/hooks/use-shop";
+import { compareHref } from "@/lib/compare";
 
 /** /compare with no phones in the address: offer the ones already chosen. */
 export function CompareEmpty() {
@@ -14,7 +15,7 @@ export function CompareEmpty() {
       title={ready ? `${compare.length} phones are ready to compare` : "Choose two or three phones"}
       actions={
         ready ? (
-          <Link href={`/compare?ids=${compare.map((item) => encodeURIComponent(item.id)).join(",")}`} className="button-primary">Compare them</Link>
+          <Link href={compareHref(compare)} className="button-primary">Compare them</Link>
         ) : (
           <Link href="/search" className="button-primary">Browse phones</Link>
         )

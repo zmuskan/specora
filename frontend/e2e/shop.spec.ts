@@ -64,7 +64,10 @@ test("compare two phones", async ({ page }) => {
   for (const row of ["Price", "RAM", "Storage", "5G", "NFC", "Weight", "Water resistance"]) {
     await expect(table.getByRole("rowheader", { name: row, exact: true })).toBeVisible();
   }
-  await expect(table.getByText("Not listed").first()).toBeVisible();
+  // Missing for all: named once below. Missing for one: shown in its own cell.
+  await expect(page.getByText(/Not listed for any of these phones: .*operating system/)).toBeVisible();
+  await page.goto("/compare?ids=FX005,FX009");
+  await expect(table.getByRole("row", { name: /^Water resistance/ }).getByRole("cell", { name: "Not listed" })).toBeVisible();
 });
 
 test("product page, cart and checkout preview", async ({ page }) => {
@@ -211,4 +214,160 @@ test("everything opens and closes from the keyboard", async ({ page }, info) => 
   await expect(page.getByRole("dialog", { name: "Shoppie" }).getByRole("textbox")).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(ask).toBeFocused();
+});
+
+const search = async (page: Page, query: string) => {
+  await page.getByRole("search").first().getByRole("textbox").fill(query);
+  await page.getByRole("search").first().getByRole("textbox").press("Enter");
+};
+
+test("results, count and chips are the ones the API returns, and the sentence survives changes", async ({ page, request }) => {
+  const query = "5G phone under ₹35,000 with good battery";
+  await page.goto("/search");
+  await search(page, query);
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(query);
+  const api = await (await request.get(`/api/search?q=${encodeURIComponent(query)}`)).json();
+  await expect(page.getByText(`${api.total} phones match your search.`)).toBeVisible();
+  const shown = await results(page).getByRole("heading", { level: 3 }).getByRole("link").evaluateAll((links) => links.map((link) => link.getAttribute("aria-label")));
+  expect(shown).toEqual(api.items.map((item: { product: { title: string } }) => item.product.title));
+  const chips = page.getByRole("list", { name: "Active filters" });
+  for (const filter of api.filters) await expect(chips.getByRole("link", { name: `Remove ${filter.label}` })).toBeVisible();
+
+  const inDrawer = await openFilters(page);
+  await page.getByRole("combobox", { name: "RAM" }).selectOption("8");
+  if (inDrawer) await page.getByRole("button", { name: /^Show \d+ phones?$/ }).click();
+  await expect(page).toHaveURL(/min_ram_gb=8/);
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(query);
+  await page.reload();
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(query);
+  await expect(chips.getByRole("link", { name: /RAM/ })).toBeVisible();
+  await expect(chips.getByRole("link", { name: "Remove Up to ₹35,000" })).toBeVisible();
+  await chips.getByRole("link", { name: "Clear all" }).click();
+  await expect(chips).toHaveCount(0);
+});
+
+test("an empty search shows every phone and nonsense is not passed off as a match", async ({ page }) => {
+  await page.goto("/");
+  await search(page, "   ");
+  await expect(page).toHaveURL(/\/search$/);
+  await expect(page.getByText(/phones in the catalogue/)).toBeVisible();
+  await search(page, "qwzx vbnk");
+  await expect(page.getByText(/Nothing matches all of that|closest matches by meaning/).first()).toBeVisible();
+});
+
+test("the comparison list lasts, grows and shrinks", async ({ page }) => {
+  await page.goto("/search?sort_by=price_low&interpret=false");
+  const choose = (index: number) => results(page).nth(index).getByRole("button", { name: /^Compare/ }).click();
+  await choose(0);
+  await choose(1);
+  await page.goto("/products/FX005");
+  await expect(page.getByRole("button", { name: "Compare Alder Pro 4G" }).first()).toHaveAttribute("aria-pressed", "false");
+  await page.getByRole("button", { name: "Compare Alder Pro 4G" }).first().click();
+  await page.goto("/search");
+  await page.reload();
+  await page.getByRole("complementary", { name: "Phones to compare" }).getByRole("link", { name: "Compare" }).click();
+  const table = page.getByRole("region", { name: "Comparison table" });
+  await expect(table.getByRole("columnheader")).toHaveCount(3);
+  const rows = await table.getByRole("rowheader").count();
+  await page.getByLabel("Show only differences").check();
+  expect(await table.getByRole("rowheader").count()).toBeLessThan(rows);
+  await page.getByRole("link", { name: "Remove Alder Pro 4G from the comparison" }).click();
+  await expect(table.getByRole("columnheader")).toHaveCount(2);
+  await page.getByRole("link", { name: "Add a phone" }).click();
+  await choose(5);
+  await page.getByRole("complementary", { name: "Phones to compare" }).getByRole("link", { name: "Compare" }).click();
+  await expect(table.getByRole("columnheader")).toHaveCount(3);
+});
+
+test("a fourth phone is refused with a reason", async ({ page }) => {
+  await page.goto("/search");
+  for (const index of [0, 1, 2, 3]) await results(page).nth(index).getByRole("button", { name: /^Compare/ }).click();
+  await expect(page.getByText("You can compare 3 phones at a time. Remove one first.")).toBeVisible();
+});
+
+test("the cart is the same everywhere, in order, and refuses what it must", async ({ page }) => {
+  await page.goto("/products/FX005");
+  const add = page.getByRole("button", { name: "Add Alder Pro 4G to cart" }).first();
+  await add.click();
+  await expect(page.getByText("1 in your cart.")).toBeVisible();
+  await page.goto("/products/FX018"); // listed as out of stock
+  await expect(page.getByRole("button", { name: "Not available" }).first()).toBeDisabled();
+  for (const [body, status] of [[{ product_id: "FX018", quantity: 1 }, 409], [{ product_id: "NOPE", quantity: 1 }, 404], [{ product_id: "FX005", quantity: 0 }, 422]] as const) {
+    expect((await page.request.post("/api/cart/items", { data: body })).status()).toBe(status);
+  }
+  await page.goto("/cart");
+  const fewer = page.getByRole("button", { name: "One fewer" });
+  await expect(fewer).toBeDisabled();
+  await page.getByRole("button", { name: "One more" }).click();
+  await expect(page.getByTestId("subtotal")).toHaveText("₹69,998");
+  await fewer.click();
+  await expect(page.getByTestId("subtotal")).toHaveText("₹34,999");
+  await expect(page.getByTestId("cart-count")).toHaveText("1");
+  await page.getByRole("link", { name: "Continue shopping" }).click();
+  await expect(page).toHaveURL(/\/search/);
+  await expect(page.getByTestId("cart-count")).toHaveText("1");
+});
+
+test("Shoppie and the filters share one set of requirements", async ({ page }) => {
+  await page.goto("/search");
+  const open = () => page.getByRole("button", { name: "Ask Shoppie" }).last().click();
+  const shoppie = page.getByRole("dialog", { name: "Shoppie" });
+  const answers = shoppie.getByText("Where this comes from");
+  let count = 0;
+  const ask = async (text: string) => {
+    await shoppie.getByRole("textbox").fill(text);
+    await shoppie.getByRole("button", { name: "Send" }).click();
+    await expect(answers).toHaveCount(++count);
+  };
+  await open();
+  await ask("I need a phone under ₹30,000 with 8GB RAM.");
+  await ask("Only Cedar.");
+  await expect(page).toHaveURL(/max_price=30000.*min_ram_gb=8.*brands_include=Cedar/);
+  await ask("Which one has the better battery?");
+  await expect(shoppie.getByText(/has the largest listed battery/)).toBeVisible();
+  await ask("Show me cheaper alternatives.");
+  await expect(page).toHaveURL(/max_price=30000.*min_ram_gb=8.*brands_include=Cedar.*sort_by=price_low/);
+
+  await shoppie.getByRole("button", { name: "Close Shoppie" }).click();
+  await page.getByRole("link", { name: "Remove Brand: Cedar" }).click();
+  await expect(page).not.toHaveURL(/Cedar/);
+  await open();
+  await expect(shoppie.getByText(/Your requirements changed after that answer/)).toBeVisible();
+  await ask("Only in stock");
+  await expect(page).toHaveURL(/max_price=30000.*min_ram_gb=8.*in_stock=true/);
+  await expect(page).not.toHaveURL(/Cedar/);
+
+  await page.reload();
+  await open();
+  await expect(shoppie.getByText("Only Cedar.")).toBeVisible();
+  await shoppie.getByRole("button", { name: "Start over" }).click();
+  await expect(shoppie.getByText("Only Cedar.")).toHaveCount(0);
+  await expect(page).toHaveURL(/\/search$/);
+});
+
+test("on a product page Shoppie knows which phone is meant", async ({ page }) => {
+  await page.goto("/products/FX005");
+  await page.getByRole("button", { name: "Ask Shoppie", exact: true }).last().click();
+  const shoppie = page.getByRole("dialog", { name: "Shoppie" });
+  await shoppie.getByRole("textbox").fill("Does it have NFC?");
+  await shoppie.getByRole("textbox").press("Enter");
+  await expect(shoppie.getByText(/Alder Pro 4G .*NFC/).first()).toBeVisible();
+  await shoppie.getByRole("button", { name: "Show me alternatives to this phone" }).click();
+  await expect(shoppie.getByText(/In place of the Alder Pro 4G/)).toBeVisible();
+});
+
+test("Shoppie reports a failure and can try again", async ({ page }) => {
+  let down = true;
+  await page.route("**/api/chat", (route) => (down ? route.fulfill({ status: 200, body: '{"odd":1}' }) : route.continue()));
+  await page.goto("/search");
+  await page.getByRole("button", { name: "Ask Shoppie" }).last().click();
+  const shoppie = page.getByRole("dialog", { name: "Shoppie" });
+  await shoppie.getByRole("textbox").fill("phone under 20000");
+  await shoppie.getByRole("textbox").press("Enter");
+  await expect(shoppie.getByText(/couldn't read/)).toBeVisible();
+  await expect(page).toHaveURL(/\/search$/);
+  down = false;
+  await shoppie.getByRole("button", { name: "Try again" }).click();
+  await expect(shoppie.getByText(/match your search/)).toBeVisible();
+  await expect(shoppie.getByText("phone under 20000", { exact: true })).toHaveCount(1);
 });

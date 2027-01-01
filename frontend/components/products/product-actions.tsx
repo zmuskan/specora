@@ -1,7 +1,9 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 
+import { FitIcon } from "@/components/common/icons";
 import { useShop } from "@/hooks/use-shop";
 import type { ProductCard } from "@/types/api";
 
@@ -34,7 +36,15 @@ export function AddToCart({ product, primary = false }: { product: Product; prim
   );
 }
 
-/** A small square that fills when chosen, like ticking a line on a list. */
+/** What the cart already holds of this phone, so adding it twice is a choice. */
+export function InCart({ id }: { id: string }) {
+  const { cart } = useShop();
+  const held = cart?.items.find((line) => line.product.id === id)?.quantity ?? 0;
+  if (held === 0) return null;
+  return <p className="mt-3 text-sm tabular-nums">{held} in your cart. <Link href="/cart" className="text-link">View cart</Link></p>;
+}
+
+/** The corner marks close around the phone when it is chosen. */
 export function CompareToggle({ product, primary = false }: { product: Product; primary?: boolean }) {
   const { compare, toggleCompare } = useShop();
   const selected = compare.some((item) => item.id === product.id);
@@ -44,7 +54,7 @@ export function CompareToggle({ product, primary = false }: { product: Product; 
       onClick={() => toggleCompare({ id: product.id, title: product.title })}
       className={primary ? "button-quiet min-h-13 w-full" : "inline-flex min-h-11 w-full items-center justify-center gap-2 text-sm font-medium transition-colors hover:text-forest"}
     >
-      <span aria-hidden="true" className={`size-2.5 border transition-colors ${selected ? "border-forest bg-forest" : "border-charcoal"}`} />
+      <FitIcon on={selected} className={`size-4 ${selected ? "text-forest" : "text-charcoal"}`} />
       {selected ? "Comparing" : "Compare"}
     </button>
   );

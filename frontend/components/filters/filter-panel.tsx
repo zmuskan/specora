@@ -43,7 +43,7 @@ const numberOrNull = (value: FormDataEntryValue | null) => {
   return value && Number.isInteger(number) && number > 0 ? number : null;
 };
 
-export function FilterPanel({ state: loaded, options }: { state: ShoppingState; options: FilterOptions }) {
+export function FilterPanel({ state: loaded, options, asked }: { state: ShoppingState; options: FilterOptions; asked?: string | null }) {
   const router = useRouter();
   // Show a change at once, and build the next one on it, without waiting for the results.
   const [state, setState] = useOptimistic(loaded);
@@ -51,7 +51,7 @@ export function FilterPanel({ state: loaded, options }: { state: ShoppingState; 
   const go = (next: ShoppingState) =>
     startTransition(() => {
       setState(next);
-      router.push(searchHref(next), { scroll: false });
+      router.push(searchHref(next, asked), { scroll: false });
     });
 
   function setPrice(event: FormEvent<HTMLFormElement>) {
@@ -128,7 +128,7 @@ export function FilterPanel({ state: loaded, options }: { state: ShoppingState; 
   );
 }
 
-type FiltersProps = { state: ShoppingState; options: FilterOptions; count: number; total: number };
+type FiltersProps = { state: ShoppingState; options: FilterOptions; asked?: string | null; count: number; total: number };
 
 /** Always open beside the results on wide screens. */
 export function FilterSidebar(props: Omit<FiltersProps, "total" | "count">) {
@@ -136,7 +136,7 @@ export function FilterSidebar(props: Omit<FiltersProps, "total" | "count">) {
 }
 
 /** The same filters in a drawer on smaller screens. Results update behind it. */
-export function FilterDrawer({ state, options, count, total }: FiltersProps) {
+export function FilterDrawer({ state, options, asked, count, total }: FiltersProps) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   return (
@@ -148,12 +148,12 @@ export function FilterDrawer({ state, options, count, total }: FiltersProps) {
         open={open} onClose={() => setOpen(false)} side="left" label="Filters"
         footer={
           <div className="grid grid-cols-2 gap-2">
-            <button type="button" className="button-quiet" disabled={count === 0} onClick={() => router.push(searchHref({ ...state, constraints: EMPTY_STATE.constraints }), { scroll: false })}>Clear filters</button>
+            <button type="button" className="button-quiet" disabled={count === 0} onClick={() => router.push(searchHref({ ...state, constraints: EMPTY_STATE.constraints }, asked), { scroll: false })}>Clear filters</button>
             <button type="button" className="button-primary" onClick={() => setOpen(false)}>Show {total} {total === 1 ? "phone" : "phones"}</button>
           </div>
         }
       >
-        {open && <FilterPanel state={state} options={options} />}
+        {open && <FilterPanel state={state} options={options} asked={asked} />}
       </Drawer>
     </div>
   );

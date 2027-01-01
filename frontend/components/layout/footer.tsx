@@ -4,7 +4,7 @@ import type { CatalogueInfo } from "@/types/api";
 
 import { Wordmark } from "./wordmark";
 
-const LINKS = [{ href: "/search", label: "All phones" }, { href: "/compare", label: "Compare" }, { href: "/cart", label: "Cart" }];
+const LINKS = [{ href: "/", label: "Home" }, { href: "/search", label: "All phones" }, { href: "/compare", label: "Compare" }, { href: "/cart", label: "Cart" }];
 
 export function Footer({ catalogue }: { catalogue: CatalogueInfo | null }) {
   return (

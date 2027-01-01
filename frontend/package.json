@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "postbuild": "node -e \"require('fs').cpSync('.next/static','.next/standalone/.next/static',{recursive:true})\"",
+    "postbuild": "node -e \"for (const [from,to] of [['.next/static','.next/static'],['public','public']]) require('fs').cpSync(from,'.next/standalone/'+to,{recursive:true})\"",
     "start": "node .next/standalone/server.js",
     "lint": "eslint .",
     "typecheck": "next typegen && tsc --noEmit",

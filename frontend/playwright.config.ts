@@ -14,7 +14,7 @@ export default defineConfig({
   use: { baseURL, launchOptions: { executablePath } },
   projects: [
     { name: "desktop", use: { ...devices["Desktop Chrome"] } },
-    { name: "phone", use: { ...devices["Pixel 7"] } },
+    { name: "phone", testIgnore: "failures.spec.ts", use: { ...devices["Pixel 7"] } },
   ],
   webServer: {
     command: "npm run start",

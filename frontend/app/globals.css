@@ -79,7 +79,7 @@
   }
   /* One measure between sections, so the page keeps a steady rhythm. */
   .section {
-    @apply mt-20 sm:mt-28 lg:mt-36;
+    @apply mt-20 sm:mt-24 lg:mt-32;
   }
   .display {
     @apply font-serif text-display tracking-[-0.022em];
@@ -115,6 +115,37 @@
   .check:checked {
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18' fill='none' stroke='white' stroke-width='1.8'%3E%3Cpath d='m4.5 9.3 3 3 6-6.6'/%3E%3C/svg%3E");
   }
+  /* The Specora signature: four corner marks that close in on a phone once it fits. They frame
+     pictures of phones and nothing else. Add fit-on for a phone that is the answer or is chosen. */
+  .fit {
+    position: relative;
+  }
+  .fit::after {
+    content: "";
+    position: absolute;
+    inset: var(--fit-rest, 0.75rem);
+    pointer-events: none;
+    color: var(--fit-color, var(--color-grey));
+    opacity: var(--fit-opacity, 0);
+    --arm: var(--fit-arm, 0.875rem);
+    --h: linear-gradient(currentColor, currentColor);
+    background:
+      var(--h) 0 0 / var(--arm) 1px, var(--h) 0 0 / 1px var(--arm),
+      var(--h) 100% 0 / var(--arm) 1px, var(--h) 100% 0 / 1px var(--arm),
+      var(--h) 0 100% / var(--arm) 1px, var(--h) 0 100% / 1px var(--arm),
+      var(--h) 100% 100% / var(--arm) 1px, var(--h) 100% 100% / 1px var(--arm);
+    background-repeat: no-repeat;
+    transition: inset 450ms var(--ease-settle), opacity 250ms, color 250ms;
+  }
+  .fit-shown::after {
+    opacity: 1;
+  }
+  .fit-on::after {
+    inset: var(--fit-close, 1.25rem);
+    opacity: 1;
+    color: var(--fit-color, var(--color-forest));
+  }
+
   .skeleton {
     @apply animate-pulse bg-paper;
   }

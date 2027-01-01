@@ -14,7 +14,7 @@ export function MoreLink({ href, children }: { href: string; children: ReactNode
 
 export function SectionHeading({ title, note, more }: { title: ReactNode; note?: ReactNode; more?: { href: string; label: string } }) {
   return (
-    <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-2">
+    <div className="flex flex-wrap items-end content-start justify-between gap-x-8 gap-y-2">
       <div className="max-w-2xl">
         <h2 className="title">{title}</h2>
         {note && <p className="mt-2 text-charcoal">{note}</p>}

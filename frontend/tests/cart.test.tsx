@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
@@ -6,10 +6,11 @@ import { Shoppie } from "@/components/assistant/shoppie";
 import { OpenShoppie } from "@/components/assistant/open-shoppie";
 import { CartView } from "@/components/cart/cart-view";
 import { CheckoutView } from "@/components/cart/checkout-view";
+import { AddToCart } from "@/components/products/product-actions";
 import { Notice } from "@/components/common/notice";
 import { ShopProvider } from "@/hooks/use-shop";
 
-import { cart, emptyCart, json } from "./data";
+import { cart, emptyCart, json, phone } from "./data";
 
 const show = (ui: React.ReactNode) => render(<ShopProvider>{ui}<Notice /></ShopProvider>);
 
@@ -39,6 +40,19 @@ describe("cart", () => {
     expect(await screen.findByText("We couldn't load your cart")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(await screen.findByText("Your cart is empty")).toBeInTheDocument();
+  });
+});
+
+describe("two cart requests at once", () => {
+  it("keeps the newer answer when the older one arrives last", async () => {
+    let releaseFirst = () => {};
+    const first = new Promise<Response>((resolve) => { releaseFirst = () => resolve(json(emptyCart)); });
+    vi.stubGlobal("fetch", vi.fn((_url: string, init?: RequestInit) => (init?.method === "POST" ? Promise.resolve(json(cart(1))) : first)));
+    show(<><AddToCart product={phone()} /><CartView /></>);
+    await userEvent.click(screen.getByRole("button", { name: "Add Alder Lite 4G to cart" }));
+    expect(await screen.findByTestId("subtotal")).toHaveTextContent("₹12,999");
+    await act(async () => releaseFirst());
+    expect(screen.getByTestId("subtotal")).toHaveTextContent("₹12,999");
   });
 });
 

@@ -6,35 +6,44 @@ import {
 } from "react";
 
 import { api, ApiError } from "@/lib/api";
+import { EMPTY_STATE } from "@/lib/search-state";
 import type { Cart, ShoppingState } from "@/types/api";
 
 export const MAX_COMPARE = 3;
 const COMPARE_KEY = "specora-compare";
 const COMPARE_EVENT = "specora-compare-change";
 
+const SHOPPING_KEY = "specora-shopping";
+
 export type CompareItem = { id: string; title: string };
+/** What the shopper is looking for, as the results page last had it. Shared with Shoppie. */
+export type Shopping = { state: ShoppingState; labels: string[]; total: number; asked?: string | null };
 
 type Shop = {
   cart: Cart | null;
   cartError: string | null;
   reloadCart: () => Promise<void>;
-  setCart: (cart: Cart) => void;
+  /** Runs a cart request and shows its result everywhere. Rejects if it fails. */
+  changeCart: (request: () => Promise<Cart>) => Promise<void>;
   /** Resolves to whether the phone was added. */
   addToCart: (id: string, title: string) => Promise<boolean>;
   compare: CompareItem[];
   toggleCompare: (item: CompareItem) => void;
-  clearCompare: () => void;
+  /** Replaces the list, for a comparison opened from a link. */
+  setCompare: (items: CompareItem[]) => void;
   notice: string | null;
   say: (message: string) => void;
   assistantOpen: boolean;
   setAssistantOpen: (open: boolean) => void;
-  /** Opens Shoppie, with a first question if one is given. */
-  askShoppie: (question?: string) => void;
+  /** Opens Shoppie, with a first question if one is given. `fresh` sets earlier requirements aside. */
+  askShoppie: (question?: string, fresh?: boolean) => void;
   /** Where the assistant puts its own ask function for `askShoppie` to call. */
-  askerRef: RefObject<((question: string) => void) | null>;
-  /** The filters on the page now, so Shoppie changes those and not older ones. */
-  pageState: ShoppingState | null;
-  setPageState: (state: ShoppingState | null) => void;
+  askerRef: RefObject<((question: string, fresh?: boolean) => void) | null>;
+  /** Null until the first search. Kept for this tab, so it survives other pages and a reload. */
+  shopping: Shopping | null;
+  setShopping: (shopping: Shopping | null) => void;
+  /** Makes one phone the subject, without changing the requirements. */
+  lookAt: (id: string) => void;
 };
 
 const ShopContext = createContext<Shop | null>(null);
@@ -83,30 +92,59 @@ function saveCompare(items: CompareItem[]) {
   window.dispatchEvent(new Event(COMPARE_EVENT));
 }
 
+function readShopping(): Shopping | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const value = JSON.parse(window.sessionStorage.getItem(SHOPPING_KEY) ?? "null") as Shopping | null;
+    return value?.state?.constraints && Array.isArray(value.labels) ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+function storeShopping(shopping: Shopping | null) {
+  try {
+    window.sessionStorage.setItem(SHOPPING_KEY, JSON.stringify(shopping));
+  } catch {
+    // Without storage it lasts until the page is reloaded.
+  }
+}
+
 export function ShopProvider({ children }: { children: ReactNode }) {
   const [cart, setCart] = useState<Cart | null>(null);
   const [cartError, setCartError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [assistantOpen, setAssistantOpen] = useState(false);
-  const [pageState, setPageState] = useState<ShoppingState | null>(null);
-  const askerRef = useRef<((question: string) => void) | null>(null);
+  // Nothing rendered on the server uses this, so reading it at once causes no mismatch.
+  const [shopping, setShoppingState] = useState<Shopping | null>(readShopping);
+  const requests = useRef({ sent: 0, shown: 0 });
+  const askerRef = useRef<((question: string, fresh?: boolean) => void) | null>(null);
   const stored = useSyncExternalStore(subscribe, readStored, () => "[]");
   const compare = useMemo(() => parseCompare(stored), [stored]);
 
+  /** Every cart answer comes through here. One that arrives after a newer one is ignored. */
+  const changeCart = useCallback(async (request: () => Promise<Cart>) => {
+    const order = ++requests.current.sent;
+    const next = await request();
+    if (order < requests.current.shown) return;
+    requests.current.shown = order;
+    setCart(next);
+    setCartError(null);
+  }, []);
+
   const reloadCart = useCallback(
     () =>
-      api.cart().then(
-        (next) => {
-          setCart(next);
-          setCartError(null);
-        },
-        (error: unknown) => setCartError(error instanceof ApiError ? error.message : "The cart could not be loaded."),
-      ),
-    [],
+      changeCart(api.cart).catch((error: unknown) =>
+        setCartError(error instanceof ApiError ? error.message : "The cart could not be loaded.")),
+    [changeCart],
   );
 
+  // Again when the shopper comes back to this tab, in case another one changed the cart.
   useEffect(() => {
     void reloadCart();
+    const back = () => document.visibilityState === "visible" && void reloadCart();
+    document.addEventListener("visibilitychange", back);
+    return () => document.removeEventListener("visibilitychange", back);
   }, [reloadCart]);
 
   useEffect(() => {
@@ -117,14 +155,14 @@ export function ShopProvider({ children }: { children: ReactNode }) {
 
   const addToCart = useCallback(async (id: string, title: string) => {
     try {
-      setCart(await api.addToCart(id));
+      await changeCart(() => api.addToCart(id));
       setNotice(`${title} is in your cart.`);
       return true;
     } catch (error) {
       setNotice(error instanceof ApiError ? error.message : "That didn't work. Please try again.");
       return false;
     }
-  }, []);
+  }, [changeCart]);
 
   const toggleCompare = useCallback((item: CompareItem) => {
     const items = parseCompare(readStored());
@@ -133,19 +171,31 @@ export function ShopProvider({ children }: { children: ReactNode }) {
     else saveCompare([...items, item]);
   }, []);
 
-  const clearCompare = useCallback(() => saveCompare([]), []);
+  const setCompare = useCallback((items: CompareItem[]) => saveCompare(items.slice(0, MAX_COMPARE)), []);
 
-  const askShoppie = useCallback((question?: string) => {
+  const setShopping = useCallback((next: Shopping | null) => {
+    setShoppingState(next);
+    storeShopping(next);
+  }, []);
+
+  const lookAt = useCallback((id: string) => {
+    setShoppingState((now) => {
+      const next = now ?? { state: EMPTY_STATE, labels: [], total: 0 };
+      return { ...next, state: { ...next.state, last_results: [id] } };
+    });
+  }, []);
+
+  const askShoppie = useCallback((question?: string, fresh?: boolean) => {
     setAssistantOpen(true);
-    if (question) askerRef.current?.(question);
+    if (question) askerRef.current?.(question, fresh);
   }, []);
 
   const value = useMemo<Shop>(
     () => ({
-      cart, cartError, reloadCart, setCart, addToCart, compare, toggleCompare, clearCompare, notice,
-      say: setNotice, assistantOpen, setAssistantOpen, askShoppie, askerRef, pageState, setPageState,
+      cart, cartError, reloadCart, changeCart, addToCart, compare, toggleCompare, setCompare, notice,
+      say: setNotice, assistantOpen, setAssistantOpen, askShoppie, askerRef, shopping, setShopping, lookAt,
     }),
-    [cart, cartError, reloadCart, addToCart, compare, toggleCompare, clearCompare, notice, assistantOpen, askShoppie, pageState],
+    [cart, cartError, reloadCart, changeCart, addToCart, compare, toggleCompare, setCompare, notice, assistantOpen, askShoppie, shopping, setShopping, lookAt],
   );
   return <ShopContext.Provider value={value}>{children}</ShopContext.Provider>;
 }

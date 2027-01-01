@@ -16,13 +16,13 @@ const OPTIONS: { value: SortBy; label: string }[] = [
   { value: "display_high", label: "Refresh rate" },
 ];
 
-export function SortSelect({ state }: { state: ShoppingState }) {
+export function SortSelect({ state, asked }: { state: ShoppingState; asked?: string | null }) {
   const router = useRouter();
   const [sortBy, setSortBy] = useOptimistic(state.sort_by);
   const change = (next: SortBy) =>
     startTransition(() => {
       setSortBy(next);
-      router.push(searchHref({ ...state, sort_by: next }));
+      router.push(searchHref({ ...state, sort_by: next }, asked), { scroll: false });
     });
   return (
     <label className="relative flex items-center gap-2 text-sm">

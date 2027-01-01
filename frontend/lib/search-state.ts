@@ -37,7 +37,15 @@ export function stateToParams(state: ShoppingState): URLSearchParams {
   return params;
 }
 
-export const searchHref = (state: ShoppingState) => `/search?${stateToParams(state)}`;
+/** `asked` is the shopper's own sentence. It is only shown, so later changes to the filters can keep it. */
+export function searchHref(state: ShoppingState, asked?: string | null): string {
+  const params = stateToParams(state);
+  if (asked) params.set("asked", asked);
+  return `/search?${params}`;
+}
+
+/** Same for two states that ask for the same phones in the same order. */
+export const stateKey = (state: ShoppingState) => stateToParams(state).toString();
 
 export function withConstraint<K extends ConstraintKey>(
   state: ShoppingState, key: K, value: Constraints[K],
@@ -59,24 +67,24 @@ export const withoutConstraint = (state: ShoppingState, key: ConstraintKey) =>
 export type Chip = { id: string; label: string; href: string };
 
 /** One removable chip per thing that is narrowing or ordering the results. */
-export function activeChips(state: ShoppingState, filters: FilterStep[]): Chip[] {
+export function activeChips(state: ShoppingState, filters: FilterStep[], asked?: string | null): Chip[] {
   const chips: Chip[] = filters.map((filter) => ({
     id: filter.key,
     label: filter.label,
-    href: searchHref(withoutConstraint(state, filter.key as ConstraintKey)),
+    href: searchHref(withoutConstraint(state, filter.key as ConstraintKey), asked),
   }));
   for (const preference of state.preferences) {
     chips.push({
       id: `preference-${preference}`,
       label: `Prefers: ${PREFERENCE_LABELS[preference]}`,
-      href: searchHref({ ...state, preferences: state.preferences.filter((p) => p !== preference) }),
+      href: searchHref({ ...state, preferences: state.preferences.filter((p) => p !== preference) }, asked),
     });
   }
   if (state.search_text) {
     chips.push({
       id: "search-text",
       label: `“${state.search_text}”`,
-      href: searchHref({ ...state, search_text: "" }),
+      href: searchHref({ ...state, search_text: "" }, asked),
     });
   }
   return chips;

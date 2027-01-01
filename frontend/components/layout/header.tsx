@@ -10,6 +10,7 @@ import { ShopLinks, type ShopLinksData } from "@/components/navigation/shop-link
 import { SearchField } from "@/components/search/search-field";
 import { SearchShortcuts } from "@/components/search/search-shortcuts";
 import { useShop } from "@/hooks/use-shop";
+import { compareHref } from "@/lib/compare";
 
 import { Wordmark } from "./wordmark";
 
@@ -17,11 +18,16 @@ const ITEM = "relative inline-flex min-h-11 items-center gap-1.5 whitespace-nowr
 
 export function Header(props: ShopLinksData) {
   const path = usePathname();
-  const { cart, askShoppie } = useShop();
+  const { cart, askShoppie, compare } = useShop();
   const [panel, setPanel] = useState<"discover" | "search" | null>(null);
   const root = useRef<HTMLElement>(null);
   const opener = useRef<HTMLButtonElement | null>(null);
   const count = cart?.item_count ?? 0;
+  // The sentence behind the results on show, so it can be reworded.
+  const current = () => {
+    const address = new URLSearchParams(window.location.search);
+    return path === "/search" ? (address.get("asked") ?? (address.get("interpret") === "false" ? "" : address.get("q")) ?? "") : "";
+  };
   const close = () => setPanel(null);
   const toggle = (name: "discover" | "search", button: HTMLButtonElement) => {
     opener.current = button;
@@ -58,7 +64,9 @@ export function Header(props: ShopLinksData) {
             Discover <ChevronIcon className={`size-3.5 transition-transform ${panel === "discover" ? "rotate-180" : ""}`} />
           </button>
           <Link href="/search" aria-current={path === "/search" ? "page" : undefined} className={ITEM}>All phones</Link>
-          <Link href="/compare" aria-current={path === "/compare" ? "page" : undefined} className={ITEM}>Compare</Link>
+          <Link href={compareHref(compare)} aria-current={path === "/compare" ? "page" : undefined} className={ITEM}>
+            Compare{compare.length > 0 && <span key={compare.length} data-testid="compare-count" className="tick tabular-nums text-forest">{compare.length}</span>}
+          </Link>
         </nav>
         <div className="ml-auto flex items-center gap-3.5 lg:gap-7">
           <button
@@ -83,7 +91,7 @@ export function Header(props: ShopLinksData) {
         <div id="search-panel" className="drop-in absolute inset-x-0 top-full border-y border-hairline bg-porcelain">
           <div className="page pb-5 pt-6 lg:pb-8 lg:pt-9">
             <div className="mx-auto max-w-3xl">
-              <SearchField id="site-search" autoFocus onSearch={close} />
+              <SearchField id="site-search" initial={current()} autoFocus onSearch={close} />
               <div className="mt-2"><SearchShortcuts onChoose={close} /></div>
             </div>
           </div>

@@ -79,7 +79,7 @@ describe("comparison table", () => {
     show(<CompareTable data={comparison} />);
     expect(screen.getByRole("cell", { name: "Not listed" })).toBeInTheDocument();
     expect(screen.getByRole("rowheader", { name: "RAM" })).toBeInTheDocument();
-    await userEvent.click(screen.getByLabelText("Show only what differs"));
+    await userEvent.click(screen.getByLabelText("Show only differences"));
     expect(screen.queryByRole("rowheader", { name: "RAM" })).not.toBeInTheDocument();
     expect(screen.getByRole("rowheader", { name: "NFC" })).toBeInTheDocument();
   });

@@ -7,6 +7,7 @@ import { MinusIcon, PlusIcon } from "@/components/common/icons";
 import { MessagePanel } from "@/components/common/message-panel";
 import { Price } from "@/components/products/price";
 import { ILLUSTRATION_NOTE, ProductImage } from "@/components/products/product-image";
+import { useLastSearch } from "@/components/search/back-to-results";
 import { useShop } from "@/hooks/use-shop";
 import { api, ApiError } from "@/lib/api";
 import { modelName } from "@/lib/brand";
@@ -15,13 +16,14 @@ import type { Cart } from "@/types/api";
 export const MAX_QUANTITY = 10;
 
 export function CartView() {
-  const { cart, cartError, reloadCart, setCart, say } = useShop();
+  const { cart, cartError, reloadCart, changeCart, say } = useShop();
   const [busy, setBusy] = useState(false);
+  const lastSearch = useLastSearch();
 
   async function change(action: () => Promise<Cart>) {
     setBusy(true);
     try {
-      setCart(await action());
+      await changeCart(action);
     } catch (error) {
       say(error instanceof ApiError ? error.message : "That didn't work. Please try again.");
       await reloadCart();
@@ -60,7 +62,7 @@ export function CartView() {
                 <div className="mt-auto flex items-center justify-between gap-3 pt-4">
                   <div role="group" aria-label={`Quantity of ${line.product.title}`} className="flex items-center rounded-[2px] border border-grey/60">
                     <button type="button" aria-label="One fewer" className={step} disabled={busy || line.quantity <= 1} onClick={() => change(() => api.setQuantity(line.id, line.quantity - 1))}><MinusIcon className="size-4" /></button>
-                    <span className="w-7 text-center text-sm font-semibold tabular-nums">{line.quantity}</span>
+                    <span aria-live="polite" className="w-7 text-center text-sm font-semibold tabular-nums">{line.quantity}</span>
                     <button type="button" aria-label="One more" className={step} disabled={busy || line.quantity >= MAX_QUANTITY} onClick={() => change(() => api.setQuantity(line.id, line.quantity + 1))}><PlusIcon className="size-4" /></button>
                   </div>
                   <button type="button" aria-label={`Remove ${line.product.title}`} className="text-link min-h-11 px-1 text-sm" disabled={busy} onClick={() => change(() => api.removeFromCart(line.id))}>Remove</button>
@@ -76,6 +78,7 @@ export function CartView() {
         <p className="mt-4 flex items-baseline justify-between"><span className="text-charcoal">Subtotal</span><span data-testid="subtotal"><Price value={cart.subtotal_display} size="page" /></span></p>
         <p className="mt-3 text-caption text-charcoal">Delivery and taxes aren&rsquo;t worked out, because this demonstration doesn&rsquo;t take orders.</p>
         <Link href="/checkout" className="button-primary mt-6 min-h-13 w-full">Preview checkout</Link>
+        <Link href={lastSearch ?? "/search"} className="button-quiet mt-2.5 min-h-13 w-full">Continue shopping</Link>
       </aside>
     </div>
   );
