@@ -13,8 +13,10 @@ from app.models import (
     Product,
     ProductDocument,
     ProductEmbedding,
+    ProductSourceRecord,
     ProductSpecification,
 )
+from app.services.ingestion.abo import ParsedAbo
 from app.services.ingestion.catalogue_file import ParsedCatalogue
 from app.services.ingestion.documents import Document, guide_documents, product_documents
 from app.services.retrieval.embeddings import EmbeddingProvider
@@ -45,16 +47,16 @@ def _assign(target: Any, values: dict[str, Any], names: tuple[str, ...]) -> bool
     return changed
 
 
-DEMO_SOURCE = "demonstration"  # made-up phones; the site labels them on every page
-
-
 def import_catalogue(db: Session, parsed: ParsedCatalogue, source: str) -> dict[str, Any]:
-    """Make the shop's catalogue match the file. Runs in the caller's transaction.
+    """Make this source's products match the file. Runs in the caller's transaction.
 
     A product that is no longer in the file is deactivated, not deleted, so carts keep working.
     """
     db.execute(text("SELECT pg_advisory_xact_lock(:key)"), {"key": IMPORT_LOCK})
-    existing = {p.external_product_id: p for p in db.scalars(select(Product)).unique()}
+    existing = {
+        p.external_product_id: p
+        for p in db.scalars(select(Product).where(Product.category == "phones")).unique()
+    }
     counts = {"created": 0, "updated": 0, "unchanged": 0, "deactivated": 0}
 
     for row in parsed.rows:
@@ -94,6 +96,84 @@ def import_catalogue(db: Session, parsed: ParsedCatalogue, source: str) -> dict[
     )
     db.flush()
     return counts
+
+
+RECORD_FIELDS = (
+    "brand",
+    "model_name",
+    "title",
+    "description",
+    "category",
+    "kind",
+    "price",
+    "availability",
+    "image_url",
+    "images",
+    "attributes",
+    "attribute_sources",
+    "family",
+    "source_url",
+)
+
+
+def import_records(db: Session, parsed: ParsedAbo) -> dict[str, Any]:
+    """Make one dataset's products match what its adapter read. Other sources are untouched."""
+    db.execute(text("SELECT pg_advisory_xact_lock(:key)"), {"key": IMPORT_LOCK})
+    existing = {
+        p.external_product_id: p
+        for p in db.scalars(select(Product).where(Product.source == parsed.source)).unique()
+    }
+    records = {
+        r.product_id: r
+        for r in db.scalars(
+            select(ProductSourceRecord).join(Product).where(Product.source == parsed.source)
+        )
+    }
+    counts = {"created": 0, "updated": 0, "unchanged": 0, "deactivated": 0}
+    for row in parsed.rows:
+        product = existing.pop(row["external_product_id"], None)
+        original = {k: row[k] for k in ("product_type", "record", "grouped_ids")}
+        if product is None:
+            product = Product(
+                external_product_id=row["external_product_id"],
+                source=parsed.source,
+                is_active=True,
+            )
+            _assign(product, row, RECORD_FIELDS)
+            db.add(product)
+            db.flush()
+            db.add(ProductSourceRecord(product_id=product.id, **original))
+            counts["created"] += 1
+            continue
+        changed = _assign(product, row, RECORD_FIELDS)
+        changed = _assign(records[product.id], original, tuple(original)) or changed
+        if not product.is_active:
+            product.is_active = changed = True
+        if changed:
+            product.updated_at = datetime.now(UTC)
+        counts["updated" if changed else "unchanged"] += 1
+    for product in existing.values():
+        if product.is_active:
+            product.is_active = False
+            product.updated_at = datetime.now(UTC)
+            counts["deactivated"] += 1
+    db.add(
+        CatalogueImport(
+            source=parsed.source,
+            file_name=parsed.file_name,
+            file_sha256=parsed.file_sha256,
+            report={**parsed.report, "changes": counts},
+        )
+    )
+    db.flush()
+    return counts
+
+
+def remove_source(db: Session, source: str) -> int:
+    """Delete one source's products, and the cart lines and documents that refer to them."""
+    removed = db.execute(delete(Product).where(Product.source == source)).rowcount
+    db.flush()
+    return removed
 
 
 def build_documents(db: Session) -> dict[str, int]:
@@ -150,7 +230,11 @@ def build_embeddings(db: Session, provider: EmbeddingProvider) -> dict[str, int]
             )
         )
     }
-    documents = list(db.scalars(select(ProductDocument).order_by(ProductDocument.id)))
+    documents = [
+        d
+        for d in db.scalars(select(ProductDocument).order_by(ProductDocument.id))
+        if d.meta.get("embed", True)
+    ]
     stale = [
         d for d in documents if d.id not in current or current[d.id].content_hash != d.content_hash
     ]

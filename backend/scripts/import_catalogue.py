@@ -9,9 +9,9 @@ import sys
 from pathlib import Path
 
 from app.db.session import session_factory
+from app.services.catalogue.sources import DEMO_SOURCE
 from app.services.ingestion.catalogue_file import CatalogueError, read_catalogue
 from app.services.ingestion.pipeline import (
-    DEMO_SOURCE,
     build_documents,
     build_embeddings,
     import_catalogue,

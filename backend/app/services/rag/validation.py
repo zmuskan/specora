@@ -6,6 +6,7 @@ import re
 from collections.abc import Collection, Sequence
 
 from app.services.catalogue.fields import BY_KEY, normalize_text
+from app.services.catalogue.names import ProductNames, short_name
 from app.services.rag.claims import Claim
 from app.services.rag.evidence import Evidence
 
@@ -25,6 +26,8 @@ UNSUPPORTED = re.compile(
     re.I,
 )
 # Words that need their own field cited.
+# A feature has one name in every category but is stored under the field that category uses.
+SAME_FEATURE = {"water_resistance": {"water_resistance", "water_resistant"}}
 FIELD_TERMS = {
     "warranty_months": r"\bwarranty\b",
     "delivery_days": r"\b(?:delivery|ships?|shipping)\b",
@@ -34,6 +37,12 @@ FIELD_TERMS = {
     "wireless_charging": r"\bwireless charging\b",
     "dual_sim": r"\bdual[- ]SIM\b",
     "water_resistance": r"\b(?:water[- ]?(?:resistan\w+|proof)|IP\d\d)\b",
+    "bluetooth": r"\bbluetooth\b(?! version)",
+    "noise_cancelling": r"\bnoise[- ]cancell?ing\b",
+    "dishwasher_safe": r"\bdishwasher[- ]safe\b",
+    "dimmable": r"\bdimmable\b",
+    "rechargeable": r"\brechargeable\b",
+    "wifi": r"\bwi-?fi\b",
 }
 
 
@@ -45,7 +54,7 @@ def problems(
     claim: Claim,
     evidence: Sequence[Evidence],
     allowed_numbers: Collection[float] = (),
-    all_titles: Collection[str] = (),
+    all_titles: ProductNames | Collection[str] = (),
 ) -> list[str]:
     """Why this claim is not supported. An empty list means it is."""
     by_id = {item.id: item for item in evidence}
@@ -71,27 +80,33 @@ def problems(
     if extra:
         found.append(f"number not in evidence: {sorted(extra)}")
 
-    cited_names = {normalize_text(i.product_name) for i in cited if i.product_name}
-    words = f" {normalize_text(checked)} "
-    named = {n for t in all_titles if f" {(n := normalize_text(t))} " in words}
+    titles = {i.product_name for i in cited if i.product_name}
+    cited_names = {normalize_text(n) for t in titles for n in (t, short_name(t))}
+    named = ProductNames.of(all_titles).mentioned(normalize_text(checked))
     # "Aster Pro" inside "Aster Pro Max" is not a mention of a second phone.
     named = {n for n in named if not any(n != o and n in o for o in named)}
     if named - cited_names:
-        found.append("names a phone that is not cited")
-
-    if UNSUPPORTED.search(checked):
-        found.append("claims something the catalogue cannot show")
+        found.append("names a product that is not cited")
 
     fields = {item.field for item in cited}
     without_names = checked
-    for item in cited:
-        if item.product_name:
-            without_names = re.sub(re.escape(item.product_name), " ", without_names, flags=re.I)
+    for title in sorted(titles, key=len, reverse=True):
+        for name in (title, short_name(title)):
+            without_names = re.sub(re.escape(name), " ", without_names, flags=re.I)
+    # A cited value may be repeated word for word: "20 hours" is fine where a listing says so.
+    unquoted = without_names
+    for item in sorted(cited, key=lambda i: -len(i.value)):
+        if len(item.value) > 3:
+            unquoted = re.sub(re.escape(item.value), " ", unquoted, flags=re.I)
+    if UNSUPPORTED.search(unquoted):
+        found.append("claims something the catalogue cannot show")
+
     for name, pattern in FIELD_TERMS.items():
         if not re.search(pattern, without_names, re.I):
             continue
-        facts = [item for item in cited if item.field == name]
-        if name not in fields:
+        names = SAME_FEATURE.get(name, {name})
+        facts = [item for item in cited if item.field in names]
+        if not names & fields:
             found.append(f"{BY_KEY[name].label} is not cited")
         elif BY_KEY[name].kind == "bool" and len(facts) == 1:
             shown = facts[0].value
@@ -110,7 +125,7 @@ def supported(
     claims: Sequence[Claim],
     evidence: Sequence[Evidence],
     allowed_numbers: Collection[float] = (),
-    all_titles: Collection[str] = (),
+    all_titles: ProductNames | Collection[str] = (),
 ) -> tuple[list[Claim], list[tuple[Claim, list[str]]]]:
     kept, dropped = [], []
     for claim in claims:

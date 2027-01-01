@@ -22,9 +22,10 @@ from app.services.query_understanding.rules import (
     Vocabulary,
     interpret,
 )
+from app.services.query_understanding.shelves import FIELD_WORDS as ATTRIBUTE_WORDS
 from app.services.rag.providers import GenerationProvider, ProviderError
 
-SYSTEM = f"""You read one message from a phone shopper and return JSON with these keys:
+SYSTEM = f"""You read one message from a shopper and return JSON with these keys:
 "constraints": object using only {sorted(Constraints.model_fields)},
 "clear": list of those names the shopper asked to remove,
 "preferences": list from {list(get_args(Preference))},
@@ -51,6 +52,15 @@ def _written_numbers(text: str) -> set[float]:
     return found
 
 
+def _said(key: str, requirement: str, text: str, numbers: set[float]) -> bool:
+    """Whether the message itself contains this attribute requirement."""
+    if requirement in ("yes", "no"):
+        return bool(re.search(rf"\b(?:{ATTRIBUTE_WORDS.get(key, '(?!)')})\b", text))
+    if requirement[:2] in (">=", "<="):
+        return float(requirement[2:]) in numbers
+    return all(re.search(rf"\b{re.escape(v.lower())}\b", text) for v in requirement.split("|"))
+
+
 def check(data: dict[str, Any], text: str) -> Interpretation:
     """Raise ValueError if the model's output is malformed; drop anything not in the message."""
     lowered = text.lower()
@@ -61,7 +71,12 @@ def check(data: dict[str, Any], text: str) -> Interpretation:
     numbers = _written_numbers(text)
     grounded: dict[str, Any] = {}
     for name, value in accepted.items():
-        if isinstance(value, bool):
+        if name in ("kinds", "categories"):
+            ok = False  # naming a product is the rules' job, as they know every kind stocked
+        elif isinstance(value, dict):
+            value = {k: v for k, v in value.items() if _said(k, v, lowered, numbers)}
+            ok = bool(value)
+        elif isinstance(value, bool):
             ok = bool(re.search(rf"\b(?:{CONSTRAINT_WORDS[name]})\b", lowered))
         elif isinstance(value, int):
             ok = float(value) in numbers
@@ -96,7 +111,12 @@ def interpret_message(
     provider: GenerationProvider | None = None,
 ) -> Interpretation:
     """Rules first. The model is asked only when the rules left something unread."""
-    result = interpret(text, vocabulary, state.last_results if state else ())
+    result = interpret(
+        text,
+        vocabulary,
+        state.last_results if state else (),
+        state.constraints.shelves() if state else (),
+    )
     if provider is None or result.intent not in ("search", "clarify"):
         return result
     if result.intent == "search" and not result.search_text:

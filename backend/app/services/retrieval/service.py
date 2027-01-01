@@ -3,18 +3,23 @@
 from __future__ import annotations
 
 import logging
+import re
 import threading
 import time
+from collections import Counter
 from dataclasses import dataclass, field
+from types import SimpleNamespace
 
-from sqlalchemy import func, select
+from sqlalchemy import ARRAY, Integer, cast, func, select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings
 from app.core.logging import log
-from app.models import Product, ProductDocument, ProductEmbedding
+from app.models import Product, ProductDocument, ProductEmbedding, ProductSpecification
 from app.repositories.products import catalogue_version
+from app.services.catalogue.fields import Facts, normalize_text
+from app.services.catalogue.names import ProductNames
 from app.services.query_understanding.rules import Vocabulary
 from app.services.retrieval.embeddings import (
     EmbeddingProvider,
@@ -22,7 +27,7 @@ from app.services.retrieval.embeddings import (
     get_embedding_provider,
 )
 from app.services.retrieval.fusion import Candidate, reciprocal_rank_fusion
-from app.services.retrieval.lexical import BM25Index, title_coverage, tokenize
+from app.services.retrieval.lexical import BM25Index, tokenize
 from app.services.retrieval.reranking import (
     get_cross_encoder,
     rerank_with_cross_encoder,
@@ -33,6 +38,7 @@ DEPTH = 100
 # A product found only by meaning is kept if its similarity is this close to the best one.
 # Every product has some similarity to every query, so without a limit nothing is ever excluded.
 SEMANTIC_MARGIN = 0.05
+NAME_WORDS = 5
 
 
 @dataclass(frozen=True)
@@ -44,7 +50,14 @@ class CatalogueIndex:
     titles: dict[int, str]
     overviews: dict[int, str]
     words: dict[int, frozenset[str]]
+    title_words: dict[int, frozenset[str]]
     vocabulary: Vocabulary
+    names: ProductNames
+    facts: dict[int, Facts]
+    # Order for browsing without a search: well-described products first, and kinds taken in turn.
+    browse: dict[int, int]
+    kinds: Counter[str]
+    categories: Counter[str]
 
 
 @dataclass
@@ -70,14 +83,11 @@ def get_index(db: Session) -> CatalogueIndex:
 
 
 def _build_index(db: Session, version: int) -> CatalogueIndex:
-    products = db.execute(
-        select(Product.id, Product.external_product_id, Product.title, Product.brand)
-        .where(Product.is_active)
-        .order_by(Product.id)
-    ).all()
+    products = _load_facts(db)
     documents = db.execute(
         select(ProductDocument.product_id, ProductDocument.document_type, ProductDocument.content)
-        .where(ProductDocument.product_id.in_([p.id for p in products]))
+        .join(Product)
+        .where(Product.is_active)
         .order_by(ProductDocument.id)
     ).all()
     overviews: dict[int, str] = {}
@@ -96,12 +106,101 @@ def _build_index(db: Session, version: int) -> CatalogueIndex:
         {p.id: p.title for p in products},
         overviews,
         {key: frozenset(value) for key, value in words.items()},
+        {p.id: frozenset(tokenize(p.title)) for p in products},
         Vocabulary(
             tuple(sorted({p.brand for p in products})),
             tuple((p.external_product_id, p.title) for p in products),
             tuple(terms),
+            tuple(sorted({p.category for p in products})),
+            _ordinary_brands(products),
+            _phone_models(products),
         ),
+        ProductNames(p.title for p in products),
+        {p.id: p for p in products},
+        _browse_order(products),
+        Counter(p.kind for p in products if p.kind),
+        Counter(p.category for p in products),
     )
+
+
+SPEC_COLUMNS = [c for c in ProductSpecification.__table__.columns if c.key != "product_id"]
+
+
+def _load_facts(db: Session) -> list[Facts]:
+    names = [c.key for c in SPEC_COLUMNS]
+    specs = {
+        row[0]: SimpleNamespace(**dict(zip(names, row[1:], strict=True)))
+        for row in db.execute(select(ProductSpecification.product_id, *SPEC_COLUMNS))
+    }
+    rows = db.execute(
+        select(
+            Product.id,
+            Product.external_product_id,
+            Product.title,
+            Product.brand,
+            Product.category,
+            Product.kind,
+            Product.price,
+            Product.availability,
+            Product.attributes,
+            Product.family,
+            Product.image_url,
+            func.jsonb_array_length(Product.images),
+        )
+        .where(Product.is_active)
+        .order_by(Product.id)
+    )
+    return [Facts(*row, specs.get(row[0])) for row in rows]
+
+
+def _phone_models(products: list[Facts]) -> frozenset[str]:
+    """Phones that listed cases fit, with and without the maker's name."""
+    models: set[str] = set()
+    for product in products:
+        for part in re.split(r"[,/]", str(product.attributes.get("compatible_with") or "")):
+            name = normalize_text(re.sub(r"\(.*?\)", " ", part))
+            words = name.split()
+            models |= {
+                " ".join(words[i:])
+                for i in range(min(3, len(words) - 1))
+                if re.search(r"\d|\bx[rs]?\b", " ".join(words[i:]))
+            }
+    return frozenset(m for m in models if len(m) > 3 and not m.isdigit())
+
+
+def _ordinary_brands(products: list[Facts]) -> frozenset[str]:
+    """Brand names that are also ordinary words, such as "Starter": other brands' titles use them.
+
+    A request must say "brand" or "only" for these to be read as a brand.
+    """
+    brands = {p.brand.lower() for p in products if re.fullmatch(r"[a-z]+!?", p.brand.lower())}
+    seen: Counter[str] = Counter()
+    for product in products:
+        own = product.brand.lower()
+        seen.update((brands & set(re.findall(r"[a-z]+", product.title.lower()))) - {own})
+    return frozenset(seen)
+
+
+def _browse_order(products: list[Facts]) -> dict[int, int]:
+    """Phones keep catalogue order. Anything else: the fullest records, one of each kind at a time.
+
+    Further versions of one design come after other designs.
+    """
+    others = [p for p in products if p.category != "phones"]
+    others.sort(key=lambda p: (-len(p.attributes) - min(p.pictures, 6), p.id))
+    turn: Counter[str] = Counter()
+    versions: Counter[str] = Counter()
+    place = {}
+    for product in others:
+        shelf = product.kind or product.category
+        version = versions[product.family] if product.family else 0
+        if product.family:
+            versions[product.family] += 1
+        if version == 0:
+            turn[shelf] += 1
+        place[product.id] = (version, turn[shelf], product.id)
+    order = {key: i for i, key in enumerate(sorted(place, key=place.__getitem__), start=1)}
+    return {p.id: order.get(p.id, 0) for p in products}
 
 
 def dense_search(
@@ -116,7 +215,7 @@ def dense_search(
         .where(
             ProductEmbedding.embedding_model == provider.model,
             ProductEmbedding.embedding_version == provider.version,
-            ProductDocument.product_id.in_(allowed),
+            ProductDocument.product_id == func.any(cast(allowed, ARRAY(Integer))),
         )
         .group_by(ProductDocument.product_id)
         .order_by(distance, ProductDocument.product_id)
@@ -132,8 +231,16 @@ def retrieve(db: Session, settings: Settings, query: str, allowed: list[int]) ->
     index = get_index(db)
     allowed_set = set(allowed)
 
-    # If the words name particular phones, show those phones only.
-    named = [i for i in allowed if title_coverage(query, index.titles.get(i, "")) == 1.0]
+    # If the words name particular products, show those only. In a large catalogue, a few words
+    # are a description and not a name.
+    wanted = {t for t in tokenize(query) if t != "phone"}
+    named = [
+        i
+        for i in allowed
+        if wanted
+        and wanted <= index.title_words.get(i, frozenset())
+        and (index.facts[i].category == "phones" or len(wanted) >= NAME_WORDS)
+    ]
 
     start = time.perf_counter()
     lexical = index.bm25.search(query, DEPTH, allowed_set)
@@ -184,6 +291,6 @@ def retrieve(db: Session, settings: Settings, query: str, allowed: list[int]) ->
         except Exception as error:
             log("cross_encoder_failed", logging.WARNING, error=type(error).__name__)
     if not result.candidates:
-        result.candidates = rerank_with_features(query, fused, index.titles.__getitem__)
+        result.candidates = rerank_with_features(query, fused, index.title_words.__getitem__)
     result.timings["rerank_ms"] = (time.perf_counter() - start) * 1000
     return result

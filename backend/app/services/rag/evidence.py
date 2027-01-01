@@ -1,8 +1,8 @@
-"""Evidence: one catalogue fact about one phone, with where it came from."""
+"""Evidence: one catalogue fact about one product, with where it came from."""
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Collection, Iterable, Sequence
 from dataclasses import dataclass, field
 
 from sqlalchemy import select
@@ -11,9 +11,20 @@ from sqlalchemy.orm import Session
 from app.core.config import Settings
 from app.models import Product, ProductDocument
 from app.services.catalogue.fields import BY_KEY, NOT_LISTED
-from app.services.ingestion.documents import GUIDE, OVERVIEW, SPECIFICATIONS
+from app.services.ingestion.documents import COMPATIBILITY, GUIDE, OVERVIEW, SPECIFICATIONS
 from app.services.retrieval.embeddings import EmbeddingUnavailable, get_embedding_provider
 from app.services.retrieval.lexical import tokenize
+
+MAX_POINTS = 2
+
+
+def source_record(product: Product) -> str:
+    row = f", row {product.source_row}" if product.source_row is not None else ""
+    return f"{product.external_product_id}{row}"
+
+
+def _end(point: str) -> str:
+    return point if point[-1] in ".!?" else f"{point}."
 
 
 @dataclass(frozen=True)
@@ -54,19 +65,34 @@ class EvidenceSet:
             label=name.label,
             value=name.display(product),
             source=product.source,
-            source_record=f"{product.external_product_id}, row {product.source_row}",
+            source_record=source_record(product),
             product_id=product.external_product_id,
             product_name=product.title,
-            document_id=documents.get((product.id, SPECIFICATIONS)),
+            document_id=documents.get(
+                (product.id, COMPATIBILITY if key == "compatible_with" else SPECIFICATIONS)
+            ),
         )
 
-    def features(self, product: Product, documents: dict[tuple[int, str], int]) -> Evidence:
+    def features(
+        self,
+        product: Product,
+        documents: dict[tuple[int, str], int],
+        words: Collection[str] = (),
+    ) -> Evidence:
+        """The listing's own words. From a long listing, only the points that use these words."""
+        points = [p.strip() for p in (product.description or "").split("\n") if p.strip()]
+        if len(points) > 1 and words:
+            ranked = sorted(points, key=lambda p: -len(set(words) & set(tokenize(p))))
+            best = ranked[: MAX_POINTS if len(set(words) & set(tokenize(ranked[1]))) else 1]
+            points = [p for p in points if p in best]
         return self._add(
             field="description",
             label="Key features",
-            value=product.description or NOT_LISTED,
+            value=" ".join(_end(p) for p in points)
+            if len(points) > 1
+            else (points or [NOT_LISTED])[0],
             source=product.source,
-            source_record=f"{product.external_product_id}, row {product.source_row}",
+            source_record=source_record(product),
             product_id=product.external_product_id,
             product_name=product.title,
             document_id=documents.get((product.id, OVERVIEW)),

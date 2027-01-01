@@ -17,9 +17,9 @@ from sqlalchemy import text
 from app.core.config import get_settings
 from app.db.session import get_engine, session_factory
 from app.main import create_app
+from app.services.catalogue.sources import DEMO_SOURCE
 from app.services.ingestion.catalogue_file import read_catalogue
 from app.services.ingestion.pipeline import (
-    DEMO_SOURCE,
     build_documents,
     build_embeddings,
     import_catalogue,

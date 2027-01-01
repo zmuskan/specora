@@ -49,3 +49,7 @@ ignore = ["B008"]
 
 [tool.ruff.lint.per-file-ignores]
 "app/services/query_understanding/rules.py" = ["E501"]  # long patterns read better unbroken
+"app/services/query_understanding/shelves.py" = ["E501"]
+"app/services/catalogue/kinds.py" = ["E501"]
+"app/services/ingestion/abo_taxonomy.py" = ["E501"]
+"app/services/ingestion/abo_attributes.py" = ["E501"]

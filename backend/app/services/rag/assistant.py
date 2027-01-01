@@ -2,14 +2,19 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings
 from app.models import Product
-from app.repositories.products import get_products, related_products
-from app.schemas.state import ShoppingState
+from app.repositories.products import get_products, load_products, related_products
+from app.schemas.api import Relaxed
+from app.schemas.state import Constraints, ShoppingState
+from app.services.catalogue.kinds import BY_KIND
+from app.services.catalogue.sources import source
+from app.services.catalogue.taxonomy import BY_CATEGORY
 from app.services.query_understanding.interpretation import Interpretation, apply
 from app.services.query_understanding.model import interpret_message
 from app.services.rag.claims import (
@@ -30,8 +35,8 @@ MODEL_UNAVAILABLE = (
     "The facts are the same."
 )
 GREETING = (
-    "Hi, I'm Shoppie. Tell me your budget, a must-have feature, or what you'll use the phone for, "
-    "and I'll narrow the catalogue down."
+    "Hi, I'm Shoppie. Tell me what you're looking for and anything it must have, such as a size, "
+    "a material or Bluetooth, and I'll narrow the catalogue down."
 )
 
 
@@ -47,9 +52,20 @@ class Reply:
     compare_ids: list[str] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
     interpreter: str = "rules"
+    relaxed: Relaxed | None = None
 
 
-def respond(db: Session, settings: Settings, message: str, state: ShoppingState) -> Reply:
+def respond(
+    db: Session,
+    settings: Settings,
+    message: str,
+    state: ShoppingState,
+    focus: Sequence[str] = (),
+) -> Reply:
+    """`focus` names the products on screen, so "compare these two" means those."""
+    if focus:
+        seen = [i for i in state.last_results if i not in focus]
+        state = state.model_copy(update={"last_results": [*focus, *seen][:10]})
     provider = get_generation_provider(settings)
     understood = interpret_message(message, get_index(db).vocabulary, state, provider)
     # A model that just failed is not asked again, so the shopper waits for it once at most.
@@ -91,11 +107,22 @@ def _answer(
         # Keep what was understood, and ask only about the rest.
         return simple(understood.clarification or GREETING, apply(understood, state))
 
+    if intent == "relax":
+        blocked = select(db, settings, state).relaxed
+        if blocked is None:
+            return simple("There is nothing I need to drop. What would you like to look for next?")
+        understood.clear_constraints += [
+            key if key in Constraints.model_fields else f"attributes.{key}" for key in blocked.keys
+        ]
+        intent = understood.intent = "search"
+
     evidence = EvidenceSet()
     if intent == "guide_question":
         guide = find_guide(db, settings, message)
         if guide is None:
-            return simple("I don't have a guide on that. I can look up any phone in the catalogue.")
+            return simple(
+                "I don't have a guide on that. I can look up any product in the catalogue."
+            )
         fact = evidence.guide(guide)
         text = guide.content.removeprefix(f"{guide.meta['title']}. ")
         answer = compose(message, [Claim(text, (fact.id,))], evidence, None)
@@ -104,19 +131,27 @@ def _answer(
     if intent in ("compare", "product_question", "explain"):
         products = get_products(db, understood.product_ids)
         if not products or (intent == "compare" and len(products) < 2):
-            return simple("I can't find those phones in the catalogue any more.")
+            return simple("I can't find those products in the catalogue any more.")
+        offers = {"warranty_months", "delivery_days"} & set(understood.fields)
+        if intent == "product_question" and offers and source(products[0].source).reference_only:
+            return simple(
+                "Warranty and delivery were promises of the shop that listed this product at the "
+                "time, so I don't repeat them. This catalogue only describes the product."
+            )
         documents = document_ids(db, products)
         if intent == "compare":
             claims = comparison_claims(products, evidence, documents, understood.fields)
         elif intent == "explain":
             claims = recommendation_claims(products[0], state, evidence, documents)
         else:
-            claims = answer_claims(products, understood.fields, evidence, documents)
+            claims = answer_claims(
+                products, understood.fields, evidence, documents, understood.search_text
+            )
         answer = compose(
-            message, claims, evidence, provider, constraint_numbers(state), index.titles.values()
+            message, claims, evidence, provider, constraint_numbers(state), index.names
         )
         ids = [p.external_product_id for p in products]
-        lead = "" if answer.claims else "Those phones list the same values for what you asked."
+        lead = "" if answer.claims else "They list the same values for what you asked."
         return Reply(
             intent,
             answer,
@@ -131,23 +166,32 @@ def _answer(
     if intent == "similar":
         named = get_products(db, understood.product_ids)
         if not named:
-            return simple("I can't find that phone in the catalogue any more.")
+            return simple("I can't find that product in the catalogue any more.")
         wanted = named[0]
         found = related_products(db, wanted, DEFAULT_RESULTS, understood.cheaper, state.constraints)
-        kind = "cheaper" if understood.cheaper else "similarly priced"
+        noun = BY_KIND[wanted.kind].noun if wanted.kind in BY_KIND else None
+        noun = noun or BY_CATEGORY[wanted.category].noun
+        if understood.cheaper and wanted.price is None:
+            return simple(
+                f"The catalogue lists no price for {wanted.title}, so I can't tell what costs "
+                'less. I can show similar ones instead. Just say "similar".'
+            )
+        kind = "cheaper" if understood.cheaper else "similar"
         if not found:
             return simple(
-                f"I found no {kind} phone in stock to suggest in place of the {wanted.title}."
+                f"I found no {kind} {noun} to suggest in place of {wanted.title}."
                 + (" Your other requirements still apply." if state.constraints.active() else "")
             )
         claims = comparison_claims(
             [wanted, *found[:2]],
             evidence,
             document_ids(db, [wanted, *found[:2]]),
-            ("price", "storage_gb", "battery_mah", "weight_g"),
+            ("price", "storage_gb", "battery_mah", "weight_g")
+            if wanted.category == "phones"
+            else (),
         )
         answer = compose(
-            message, claims, evidence, provider, constraint_numbers(state), index.titles.values()
+            message, claims, evidence, provider, constraint_numbers(state), index.names
         )
         ids = [p.external_product_id for p in found]
         return Reply(
@@ -155,7 +199,7 @@ def _answer(
             answer,
             state.model_copy(update={"last_results": ids}),
             evidence,
-            f"In place of the {wanted.title}, consider {' or '.join(p.title for p in found[:2])}.",
+            f"In place of {wanted.title}, consider {' or '.join(p.title for p in found[:2])}.",
             found,
             compare_ids=[wanted.external_product_id, *ids[:2]],
             interpreter=understood.interpreter,
@@ -163,9 +207,16 @@ def _answer(
 
     new_state = apply(understood, state)
     selection = select(db, settings, new_state)
-    shown = [r.product for r in selection.ranked[: understood.limit or DEFAULT_RESULTS]][:10]
-    status, lead = describe(selection, new_state, index.vocabulary.brands)
-    if status == "no_results":
+    wanted_ids = [r.product.id for r in selection.ranked[: understood.limit or DEFAULT_RESULTS]]
+    shown = load_products(db, wanted_ids[:10])
+    status, lead = describe(selection, new_state, index)
+    if status == "no_results" and selection.relaxed:
+        relaxed = selection.relaxed
+        verb = "fits" if relaxed.total == 1 else "fit"
+        that = "that" if len(relaxed.keys) == 1 else "those"
+        lead += f" Without {that}, {relaxed.total:,} {verb} the rest."
+        lead += ' Say "drop it" and I\'ll show them.'
+    elif status == "no_results" and (not selection.steps or selection.steps[0].after):
         lead += " I kept your requirements. Which one could change?"
     claims: list[Claim] = []
     if shown:
@@ -175,13 +226,17 @@ def _answer(
         best = shown[0]
         lead += f" {'It is' if len(selection.ranked) == 1 else 'First is'} {best.title}."
         claims += recommendation_claims(best, new_state, evidence, documents)
-        if best.availability != "in_stock":
+        if best.availability != "in_stock" and best.category == "phones":
             fact = evidence.fact(best, "availability", documents)
             claims.append(Claim(f"{best.title}: {fact.label} {fact.value}.", (fact.id,)))
         if len(shown) > 1:
-            claims += comparison_claims(shown[:3], evidence, documents, ("price",))
+            claims += [
+                c
+                for c in comparison_claims(shown[:3], evidence, documents, ("price",))
+                if best.price is not None
+            ]
     answer = compose(
-        message, claims, evidence, provider, constraint_numbers(new_state), index.titles.values()
+        message, claims, evidence, provider, constraint_numbers(new_state), index.names
     )
     new_state = new_state.model_copy(
         update={"last_results": [p.external_product_id for p in shown]}
@@ -195,8 +250,9 @@ def _answer(
         shown,
         len(selection.ranked),
         [],
-        [*understood.notes, *selection.retrieval.notes],
+        [*understood.notes, *selection.retrieval.notes, *selection.notes],
         understood.interpreter,
+        selection.relaxed,
     )
 
 

@@ -9,8 +9,10 @@ from __future__ import annotations
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass, field
+from functools import cached_property
 
 from app.services.catalogue.fields import normalize_text
+from app.services.query_understanding import shelves
 from app.services.query_understanding.interpretation import Interpretation
 
 NUMBER_WORDS = {
@@ -62,9 +64,7 @@ UPPER = (
 LOWER = r"(?:at least|minimum(?: of)?|min|above|over|more than|greater than|from|>=?)"
 CURRENCY = r"(?:₹|rs\.?|inr|rupees?)"
 AMOUNT = r"(\d[\d,]*(?:\.\d+)?)\s*(k|thousand|lakhs?|lacs?)?"
-NOT_A_UNIT = (
-    r"(?!\s*(?:\d|,\d|\.\d|g\b|gm|gram|gb|tb|mah|hz|mp\b|megapixel|inch|w\b|watt|month|day|%|k\b))"
-)
+NOT_A_UNIT = r"(?!\s*(?:\d|,\d|\.\d|g\b|gm|gram|gb|tb|mah|hz|mp\b|megapixel|inch|w\b|watt|month|day|%|k\b|kg|kilo|cm|mm\b|m\b|met(?:er|re)|ft\b|feet|foot|l\b|lit(?:er|re)|ml\b|hours?\b|hrs?\b|lumens?|lbs?\b|pounds?|pieces?|packs?))"
 
 FLAGS = {
     "supports_5g": r"5\s?g",
@@ -123,7 +123,7 @@ PREFERENCES = {
 # These words also describe features in the product text, so retrieval should still see them.
 KEEP_FOR_SEARCH = re.compile(r"camera|photo|picture|selfie|gaming|game|compact", re.I)
 
-SORT_BY = r"(?:sort|order|rank|arrange)(?:ed)?(?: (?:it|them|these|those|(?:the )?(?:results?|phones?)))? by (?:the )?"
+SORT_BY = r"(?:sort|order|rank|arrange)(?:ed)?(?: (?:it|them|these|those|(?:the )?(?:results?|phones?|products?|list)))? by (?:the )?"
 
 SORTS = (
     (
@@ -158,6 +158,19 @@ SORT_FIELDS = (
     ("battery_high", r"(?:(?:largest |biggest |highest )?battery(?: capacity| size| life)?|mah)"),
     ("weight_low", r"(?:weight|lightest)"),
     ("display_high", r"(?:(?:highest )?refresh(?: rate)?|display|screen)"),
+    ("capacity_high", r"(?:(?:largest |biggest |highest )?(?:capacity|size))"),
+    ("power_high", r"(?:(?:highest )?(?:power|watt(?:s|age)))"),
+    ("width_low", r"(?:width|narrowest)"),
+)
+# Agreeing to drop the requirement that ruled everything out, as the last reply offered.
+RELAX = re.compile(
+    r"(?:(?:yes|yeah|yep|sure|ok(?:ay)?)[, ]*)?(?:please )?(?:drop|remove|ignore|forget|skip) "
+    r"(?:it|that|this|that one)(?: please| then)?"
+    r"|(?:yes|yeah|yep|sure|go ahead|yes please|please do|yes,? show (?:me )?them|show (?:me )?them anyway)"
+)
+SIMILAR = re.compile(
+    r"(?:show me |find |find me |give me |any |some )*(?:something |anything |ones? |products? )?"
+    r"(?:similar|alike)(?: (?:ones?|products?|things?|items?|options?))?(?: please)?"
 )
 RANKED = r"(?:cheapest|most expensive|lowest priced|highest priced|lightest|best)"
 
@@ -172,7 +185,7 @@ FILLER = frozenset(
     required requirement results search see shop should show smartphone smartphones so some
     something specific strong suggest sure than that the then there these thing things this those
     to too top under up us use using very want wants well what which will with work would yes you
-    your instead rather don't dont do does again please. decent budget price priority priced
+    your instead made rather don't dont do does again please. decent budget price priority priced item items goods stuff kind type sort buy purchase
     """.split()
 )
 GREETINGS = re.compile(r"(?:hi+|hello|hey|good (?:morning|afternoon|evening))(?: there| shoppie)?")
@@ -192,6 +205,41 @@ class Vocabulary:
     brands: Sequence[str] = ()
     titles: Sequence[tuple[str, str]] = ()  # (product id, title)
     guide_terms: Sequence[str] = ()
+    categories: Sequence[str] = ("phones",)
+    ordinary_brands: frozenset[str] = frozenset()  # brand names that are also plain words
+    phone_models: frozenset[str] = frozenset()  # phones that listed cases fit
+
+    @property
+    def phones_only(self) -> bool:
+        return set(self.categories) <= {"phones"}
+
+    @cached_property
+    def names(self) -> dict[str, dict[str, list[str]]]:
+        """Every way to name a product: name -> product line -> its versions."""
+        names: dict[str, dict[str, list[str]]] = {}
+        brands: dict[str, list[str]] = {}
+        for brand in self.brands:
+            text = normalize_text(brand) + " "
+            brands.setdefault(text.split(" ")[0], []).append(text)
+        for product_id, title in self.titles:
+            full = normalize_text(title)
+            phone = VARIANT.sub("", full)
+            short = re.sub(r" [45]g$", "", phone)
+            forms = {phone, short}
+            for prefix in brands.get(full.split(" ")[0], ()):
+                forms |= {
+                    f.removeprefix(prefix)
+                    for f in (phone, short)
+                    if re.search(r"\d", f) or len(f.split()) >= 5
+                }
+            names.setdefault(full, {}).setdefault(full, []).append(product_id)
+            for form in forms - {full}:
+                names.setdefault(form, {}).setdefault(phone, []).append(product_id)
+        return names
+
+    @cached_property
+    def full_names(self) -> frozenset[str]:
+        return frozenset(normalize_text(t) for _, t in self.titles)
 
 
 @dataclass
@@ -229,24 +277,16 @@ def _find_products(message: _Text, vocabulary: Vocabulary) -> list[str]:
     Shoppers leave out the memory size, "5G" and sometimes the brand. A name without its memory
     size means every size of that one phone. Any other shared short name is ambiguous, so unused.
     """
-    names: dict[str, dict[str, list[str]]] = {}  # name -> phone -> its memory sizes
-    for product_id, title in vocabulary.titles:
-        full = normalize_text(title)
-        phone = VARIANT.sub("", full)
-        short = re.sub(r" [45]g$", "", phone)
-        forms = {phone, short}
-        for brand in vocabulary.brands:
-            prefix = normalize_text(brand) + " "
-            forms |= {f.removeprefix(prefix) for f in (phone, short) if re.search(r"\d", f)}
-        names.setdefault(full, {}).setdefault(full, []).append(product_id)
-        for form in forms - {full}:
-            names.setdefault(form, {}).setdefault(phone, []).append(product_id)
+    names = vocabulary.names
+    text = message.text
+    # A quick look at the first two words rules out almost every name in a large catalogue.
+    possible = [name for name in names if all(word in text for word in name.split(" ", 2)[:2])]
     found: list[tuple[int, str]] = []
-    for name in sorted(names, key=len, reverse=True):
+    for name in sorted(possible, key=len, reverse=True):
         if len(names[name]) != 1 or " " not in name:
             continue
         (products,) = names[name].values()
-        if name in {normalize_text(t) for _, t in vocabulary.titles} and len(products) > 1:
+        if name in vocabulary.full_names and len(products) > 1:
             continue  # two records with the same full name
         pattern = r"\b" + r"[^a-z0-9]*".join(map(re.escape, name.split())) + r"\b" + OTHER_MODEL
         match = re.search(pattern, message.text)
@@ -371,10 +411,14 @@ def _spec_rules(message: _Text) -> None:
             "How much water protection do you need? IP54 covers splashes, and IP67 or IP68 "
             "covers being under water for a short time."
         )
+    _stock_rule(message)
+
+
+def _stock_rule(message: _Text) -> None:
     if message.take(
         r"\b(?:only )?(?:in[ -]stock|(?:readily |currently )?available)(?: only| now)?\b"
     ):
-        result.set_constraints["in_stock"] = True
+        message.result.set_constraints["in_stock"] = True
 
 
 def _flag_rules(message: _Text) -> None:
@@ -395,18 +439,25 @@ def _flag_rules(message: _Text) -> None:
 
 def _brand_rules(message: _Text, vocabulary: Vocabulary) -> None:
     result = message.result
-    known = {b.lower(): b for b in (*WELL_KNOWN_BRANDS, *vocabulary.brands)}
-    for word, brand in PRODUCT_LINES.items():
-        known.setdefault(word, known[brand.lower()])
-    if not known:
-        return
-    # "Nothing", "Honor" and "Google" are also ordinary words, so those need a capital letter in
-    # principle; the message is lower-cased, so they must sit next to "phone" or "only".
-    ordinary = {"nothing", "honor", "google", "apple"} - {b.lower() for b in vocabulary.brands}
+    stocked = {spelling: b for b in vocabulary.brands for spelling in _spellings(b)}
+    known = {**{b.lower(): b for b in WELL_KNOWN_BRANDS}, **stocked}
+    thing = r"phones?"
+    if vocabulary.phones_only:
+        for word, brand in PRODUCT_LINES.items():
+            known.setdefault(word, known[brand.lower()])
+        # "Nothing", "Honor" and "Google" are also ordinary words, so those must sit next to
+        # "phone" or "only".
+        ordinary = {"nothing", "honor", "google", "apple"} - set(stocked)
+    else:
+        # "Samsung charger" asks what it fits, so a brand nobody stocks needs "only" or "from".
+        thing = r"(?:brand|products?|items?|ones?)"
+        ordinary = (set(known) - set(stocked)) | vocabulary.ordinary_brands
     names = "|".join(sorted(map(re.escape, set(known) - ordinary), key=len, reverse=True))
     if ordinary:
-        words = "|".join(sorted(ordinary))
-        names += rf"|(?:{words})(?= phones?\b)|(?<=only )(?:{words})\b"
+        words = "|".join(sorted(map(re.escape, ordinary), key=len, reverse=True))
+        cue = r"(?<=only )|(?<=from )|(?<=by )|(?<=except )|(?<=brand )"
+        names += rf"|(?:{words})(?= {thing}\b)|(?:{'(?<=only )' if vocabulary.phones_only else cue})(?:{words})\b"
+    names = names.removeprefix("|")
     series = rf"(?:{names})(?:(?:\s*,\s*|\s+(?:or|and)\s+)(?:{names}))*"
 
     if message.take(
@@ -417,9 +468,9 @@ def _brand_rules(message: _Text, vocabulary: Vocabulary) -> None:
     removed = message.take(rf"\b{REMOVE}\s+(?:the )?({series})\b")
     excluded = removed or message.take(
         rf"\b(?:except|exclude|excluding|not|no|without|avoid|anything but|other than|don'?t want)"
-        rf"\s+(?:from |any )?({series})\b(?: phones?)?"
+        rf"\s+(?:from |by |any )?({series})\b(?: {thing})?"
     )
-    included = message.take(rf"\b(?:only |just )?({series})\b(?: only| phones?)?")
+    included = message.take(rf"\b(?:only |just )?(?:from |by )?({series})\b(?: only| {thing})?")
 
     def read(text: str) -> list[str]:
         every = "|".join(sorted(map(re.escape, known), key=len, reverse=True))
@@ -429,6 +480,14 @@ def _brand_rules(message: _Text, vocabulary: Vocabulary) -> None:
         result.set_constraints["brands_exclude"] = read(excluded.group(1))
     if included:
         result.set_constraints["brands_include"] = read(included.group(1))
+
+
+def _spellings(brand: str) -> set[str]:
+    name = brand.lower()
+    found = {name, name.replace("&", "and")}
+    if name == "amazon basics":
+        found.add("amazonbasics")
+    return found
 
 
 def _removal_rules(message: _Text) -> None:
@@ -456,14 +515,38 @@ def _removal_rules(message: _Text) -> None:
                     result.remove_preferences.append(FIELD_PREFERENCE[name])
 
 
-def _preference_rules(message: _Text) -> None:
+def _apply_wanted(message: _Text, wanted: shelves.Wanted) -> None:
+    """Put what was read about the product and its features into the interpretation."""
     result = message.result
-    original = message.text
+    if wanted.kinds:
+        result.set_constraints["kinds"] = wanted.kinds
+    elif wanted.categories:
+        result.set_constraints["categories"] = wanted.categories
+    if wanted.attributes:
+        result.set_constraints["attributes"] = wanted.attributes
+    for key, words in shelves.FIELD_WORDS.items():
+        if message.take(
+            rf"\b(?:{REMOVE}|any)\s+(?:the |my )?(?:{words})(?: limit| requirement| filter)?\b"
+        ):
+            wanted.cleared.append(key)
+    result.clear_constraints += [f"attributes.{key}" for key in wanted.cleared]
+    result.add_preferences += [p for p in wanted.preferences if p not in result.add_preferences]
+    result.notes += wanted.notes
+
+
+def _sort_rules(message: _Text) -> None:
+    result = message.result
     for name, label in (*((n, SORT_BY + f) for n, f in SORT_FIELDS), *SORTS):
         if message.take(rf"\b{label}\b"):
             result.sort_by = name
             break
     message.take(rf"\b{SORT_BY}")  # a field there is no order for, such as the camera
+
+
+def _preference_rules(message: _Text) -> None:
+    result = message.result
+    original = message.text
+    _sort_rules(message)
     found: list[tuple[int, str]] = []
     for name, pattern in PREFERENCES.items():
         match = re.search(rf"\b(?:{pattern})\b", message.text)
@@ -504,17 +587,29 @@ def _limit_rules(message: _Text) -> None:
             return
 
 
+def _topic(text: str) -> str:
+    """What a question is about, to look for in the listing's own words."""
+    skip = FILLER | {"first", "second", "third", "come", "comes", "many", "long", "big", "itself"}
+    words = [w for w in re.findall(r"[a-z0-9][a-z0-9-]*", text) if w not in skip and len(w) > 2]
+    return " ".join(words[:8])
+
+
 def _fields_in(text: str) -> list[str]:
     return [name for name, pattern in FIELD_WORDS.items() if re.search(rf"\b(?:{pattern})\b", text)]
 
 
 def interpret(
-    text: str, vocabulary: Vocabulary, last_results: Sequence[str] = ()
+    text: str,
+    vocabulary: Vocabulary,
+    last_results: Sequence[str] = (),
+    current: Sequence[str] = (),
 ) -> Interpretation:
+    """`current` is the categories already being looked at, for follow-ups such as "in black"."""
+    thing = "phone" if vocabulary.phones_only else "product"
     lowered = re.sub(r"[’`]", "'", re.sub(r"\s+", " ", text.lower())).strip()
     bare = lowered.strip(" .!?,")
     if not bare:
-        return Interpretation("clarify", clarification="What kind of phone are you looking for?")
+        return Interpretation("clarify", clarification=f"What kind of {thing} are you looking for?")
     if GREETINGS.fullmatch(bare):
         return Interpretation("greeting")
     if THANKS.fullmatch(bare):
@@ -525,6 +620,8 @@ def interpret(
     reset = message.take(RESET.pattern)
     products = _find_products(message, vocabulary)
     fields = _fields_in(message.text)
+    if not vocabulary.phones_only:
+        fields = list(dict.fromkeys([*fields, *shelves.fields_in(message.text)]))
     question = bool(
         re.match(
             r"(?:does|do|is|are|has|have|can|what|what's|whats|how|which|why|tell me|explain)\b",
@@ -553,9 +650,11 @@ def interpret(
         return Interpretation("similar", product_ids=products, cheaper=cheaper)
     if not products and this and last_results and (alike or cheaper):
         return Interpretation("similar", product_ids=[last_results[0]], cheaper=cheaper)
+    if last_results and not products and SIMILAR.fullmatch(bare):
+        return Interpretation("similar", product_ids=[last_results[0]])
     if compare or ((which or about_them) and last_results):
         if len(products) < 2 and last_results:
-            count = re.search(rf"\b(?:first|top)\s+{COUNT}\b", lowered)
+            count = re.search(rf"\b(?:first|top|these|those|the)\s+{COUNT}\b", lowered)
             wanted = min(_count(count.group(1)) if count else 3, 3)
             products = list(dict.fromkeys([*products, *last_results]))[: max(wanted, 2)]
         if cheaper and "price" not in fields:
@@ -565,20 +664,25 @@ def interpret(
         if compare:
             return Interpretation(
                 "clarify",
-                clarification="Which phones should I compare? Name two or three, or search first.",
+                clarification=f"Which {thing}s should I compare? Name two or three, or search first.",
             )
     if which and not last_results and not products and fields:
         return Interpretation(
             "clarify",
-            clarification="I have no phones in front of me to weigh up. Tell me what you need, or "
-            "name two to compare.",
+            clarification=f"I have no {thing}s in front of me to weigh up. Tell me what you need, "
+            "or name two to compare.",
         )
     if products and re.match(r"why\b", bare):
         return Interpretation("explain", product_ids=products[:1])
     if about_them and last_results and not products:
         return Interpretation("product_question", product_ids=[last_results[0]], fields=fields)
     if products and (question or fields):
-        return Interpretation("product_question", product_ids=products[:3], fields=fields)
+        return Interpretation(
+            "product_question",
+            product_ids=products[:3],
+            fields=fields,
+            search_text="" if vocabulary.phones_only else _topic(message.text),
+        )
     if question and not products:
         term = next(
             (t for t in vocabulary.guide_terms if re.search(rf"\b{re.escape(t)}\b", lowered)), None
@@ -591,25 +695,51 @@ def interpret(
             return Interpretation("guide_question", search_text=bare)
         if re.search(r"\bwhy\b", lowered) and last_results:
             return Interpretation("explain", product_ids=list(last_results[:1]))
-        it = re.search(r"\b(?:it|this|that|this phone|this one|the first(?: one)?)\b", lowered)
-        if it and last_results and fields and re.match(r"(?:does|is|has|how|what)\b", bare):
-            return Interpretation("product_question", product_ids=[last_results[0]], fields=fields)
+        it = re.search(
+            r"\b(?:it|this|that|this phone|this one|the (?:first|second|third)(?: one)?)\b", lowered
+        )
+        if it and last_results and re.match(r"(?:does|is|has|how|what|can|will)\b", bare):
+            position = re.search(r"\bthe (first|second|third)\b", lowered)
+            place = ("first", "second", "third").index(position[1]) if position else 0
+            topic = "" if vocabulary.phones_only else _topic(lowered)
+            if (fields or topic) and place < len(last_results):
+                return Interpretation(
+                    "product_question",
+                    product_ids=[last_results[place]],
+                    fields=fields,
+                    search_text=topic,
+                )
+
+    if RELAX.fullmatch(bare):
+        return Interpretation("relax")
 
     result.cheaper = cheaper
-    _flag_rules(message)
-    _spec_rules(message)
+    wanted = shelves.Wanted()
+    if not vocabulary.phones_only:
+        # Sorting first: "sort by battery" is not a request for batteries.
+        _sort_rules(message)
+        _stock_rule(message)
+        _brand_rules(message, vocabulary)
+        wanted = shelves.read(message, vocabulary.phone_models, current)
+    about_phones = "phones" in (wanted.categories or ([] if wanted.kinds else current))
+    if vocabulary.phones_only or about_phones:
+        _flag_rules(message)
+        _spec_rules(message)
     _money_rules(message)
     _removal_rules(message)
-    _brand_rules(message, vocabulary)
+    if vocabulary.phones_only:
+        _brand_rules(message, vocabulary)
     _limit_rules(message)
-    _preference_rules(message)
+    if vocabulary.phones_only or about_phones:
+        _preference_rules(message)
+    _apply_wanted(message, wanted)
 
     low, high = (result.set_constraints.get(k) for k in ("min_price", "max_price"))
     if low and high and low > high:
         result.clarification = "Your lowest price is above your highest price. Which should I use?"
 
     rest = message.text
-    for pattern in PREFERENCES.values():
+    for pattern in PREFERENCES.values() if vocabulary.phones_only or about_phones else ():
         rest = re.sub(
             rf"\b(?:{pattern})\b",
             lambda m: m.group(0) if KEEP_FOR_SEARCH.search(m.group(0)) else " ",
@@ -633,7 +763,12 @@ def interpret(
     elif not result.changes_anything() and result.intent != "reset":
         result.intent = "clarify"
         result.clarification = (
-            "What matters most to you? You could give a budget, a must-have such as NFC, or "
-            "something you care about, such as battery."
+            (
+                "What matters most to you? You could give a budget, a must-have such as NFC, or "
+                "something you care about, such as battery."
+            )
+            if vocabulary.phones_only
+            else "What are you looking for? Name a product, such as a desk lamp or a kettle, and "
+            "anything it must have."
         )
     return result

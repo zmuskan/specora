@@ -102,4 +102,56 @@ GUIDES = (
         "not a benchmark result, and two phones in the same tier can perform differently.",
         "Specora catalogue column",
     ),
+    Guide(
+        "noise-cancelling",
+        "Noise cancelling",
+        ("anc", "noise cancelling", "noise canceling", "noise cancellation"),
+        "Active noise cancelling, or ANC, uses microphones to play sound that cancels steady noise "
+        "such as an engine. It is different from noise isolation, which only blocks sound by "
+        "sealing the ear.",
+        "General definition of active noise control",
+    ),
+    Guide(
+        "lumens",
+        "Lumens and watts",
+        ("lumens", "lumen", "watts for bulbs", "brightness"),
+        "Lumens measure how much light a bulb gives. Watts measure how much power it uses. An LED "
+        "gives the same light as an older bulb for far fewer watts, so compare bulbs by lumens.",
+        "General definitions of luminous flux and power",
+    ),
+    Guide(
+        "colour-temperature",
+        "Colour temperature",
+        ("colour temperature", "color temperature", "kelvin", "warm white", "cool white"),
+        "Colour temperature, in kelvin, is how warm or cool white light looks. Around 2700 K is "
+        "warm and yellowish, and around 5000 K and above is cool and bluish. It does not say how "
+        "bright the light is.",
+        "General definition of correlated colour temperature",
+    ),
+    Guide(
+        "thread-count",
+        "Thread count",
+        ("thread count", "thread counts", "tc"),
+        "Thread count is the number of threads in a square inch of fabric. Makers count layered "
+        "threads in different ways, so a higher number does not guarantee softer or stronger "
+        "sheets.",
+        "General definition of thread count",
+    ),
+    Guide(
+        "bluetooth-version",
+        "Bluetooth versions",
+        ("bluetooth version", "bluetooth versions", "bluetooth 5"),
+        "The Bluetooth version is the standard a device follows. Newer versions can use less power "
+        "and reach further, but both devices must support a feature for it to work, and the "
+        "version does not describe sound quality.",
+        "Bluetooth Core Specification, general description",
+    ),
+    Guide(
+        "vesa",
+        "VESA sizes for TV mounts",
+        ("vesa",),
+        "VESA is the spacing of the screw holes on the back of a TV, in millimetres. A 400 x 400 "
+        "mount fits holes 400 mm apart each way. Check it together with the TV's weight.",
+        "General description of the VESA mounting interface",
+    ),
 )

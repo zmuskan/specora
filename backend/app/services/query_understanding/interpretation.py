@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 from typing import Any, Literal
 
 from app.schemas.state import Constraints, ShoppingState
+from app.services.catalogue.taxonomy import BY_CATEGORY
 
 Intent = Literal[
     "search",
@@ -14,6 +15,7 @@ Intent = Literal[
     "guide_question",
     "explain",
     "similar",
+    "relax",
     "greeting",
     "thanks",
     "reset",
@@ -54,20 +56,45 @@ class Interpretation:
         )
 
 
+def _kept_attributes(
+    state: ShoppingState, changes: dict[str, Any], attributes: dict[str, str]
+) -> dict[str, str]:
+    """Moving to another kind of product drops features it cannot have, and keeps the rest."""
+    shelves = Constraints(
+        kinds=changes.get("kinds", []), categories=changes.get("categories", [])
+    ).shelves()
+    usable = {k for s in shelves for k in BY_CATEGORY[s].attributes}
+    same = set(shelves) & set(state.constraints.shelves())
+    kept = {"compatible_with"} if same else set()
+    return {k: v for k, v in attributes.items() if k in usable | kept}
+
+
 def apply(interpretation: Interpretation, state: ShoppingState | None) -> ShoppingState:
     """Change only what the message mentions. The result is validated again by the schema."""
     if state is None or interpretation.fresh or interpretation.intent == "reset":
         state = ShoppingState()
     constraints = state.constraints.model_dump()
+    changes = dict(interpretation.set_constraints)
+    attributes = dict(constraints["attributes"])
+    if "kinds" in changes or "categories" in changes:
+        attributes = _kept_attributes(state, changes, attributes)
+        constraints.update(kinds=[], categories=[])
     for name in interpretation.clear_constraints:
+        if name.startswith("attributes."):
+            attributes.pop(name.removeprefix("attributes."), None)
+            continue
         constraints[name] = Constraints.model_fields[name].get_default(call_default_factory=True)
-    constraints.update(interpretation.set_constraints)
+    attributes.update(changes.pop("attributes", {}))
+    constraints.update(changes)
+    constraints["attributes"] = attributes
     # Asking for a brand and excluding it are opposites, so the newest instruction wins.
     for new, old in (("brands_include", "brands_exclude"), ("brands_exclude", "brands_include")):
         if new in interpretation.set_constraints:
             named = {b.lower() for b in interpretation.set_constraints[new]}
             constraints[old] = [b for b in constraints[old] if b.lower() not in named]
 
+    after = Constraints(**constraints)
+    moved = after.shelves() != state.constraints.shelves() or after.kinds != state.constraints.kinds
     removed = set(interpretation.remove_preferences)
     kept = (
         []
@@ -81,9 +108,9 @@ def apply(interpretation: Interpretation, state: ShoppingState | None) -> Shoppi
     if added and not interpretation.sort_by:
         sort_by = "recommended"  # a new preference is meaningless under an old fixed sort
     return ShoppingState(
-        constraints=Constraints(**constraints),
+        constraints=after,
         preferences=list(dict.fromkeys(preferences)),
         sort_by=sort_by,
-        search_text=interpretation.search_text or state.search_text,
+        search_text=interpretation.search_text or ("" if moved else state.search_text),
         last_results=state.last_results,
     )

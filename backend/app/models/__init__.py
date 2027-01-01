@@ -58,31 +58,60 @@ class Product(Base):
         ),
         Index("ix_products_active_price", "is_active", "price"),
         Index("ix_products_brand_lower", text("lower(brand)")),
+        Index("ix_products_category", "is_active", "category"),
+        Index("ix_products_attributes", "attributes", postgresql_using="gin"),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     external_product_id: Mapped[str] = mapped_column(String(64), unique=True)
     brand: Mapped[str] = mapped_column(String(80))
-    model_name: Mapped[str] = mapped_column(String(160))
-    title: Mapped[str] = mapped_column(String(240))
+    model_name: Mapped[str] = mapped_column(String(500))
+    title: Mapped[str] = mapped_column(String(500))
+    category: Mapped[str] = mapped_column(String(40), server_default="phones")
+    kind: Mapped[str | None] = mapped_column(String(40), index=True)
     description: Mapped[str | None] = mapped_column(Text)
     price: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))
-    currency: Mapped[str] = mapped_column(String(3), server_default="INR")
+    currency: Mapped[str | None] = mapped_column(String(3))  # NULL when there is no price
     availability: Mapped[str] = mapped_column(String(16), server_default="unknown")
     image_url: Mapped[str | None] = mapped_column(Text)
+    # [{"url", "width", "height"}], the main picture first. Always the product's own pictures.
+    images: Mapped[list] = mapped_column(JSONB, server_default="[]")
+    # Normalised, category-specific facts. A missing key means "not listed".
+    attributes: Mapped[dict] = mapped_column(JSONB, server_default="{}")
+    # Attribute -> the source words it was read from.
+    attribute_sources: Mapped[dict] = mapped_column(JSONB, server_default="{}")
+    # Listings whose titles differ only in colour, size or pack. Worked out by the importer.
+    family: Mapped[str | None] = mapped_column(String(200), index=True)
+    source_url: Mapped[str | None] = mapped_column(Text)
     source: Mapped[str] = mapped_column(String(64))
-    source_row: Mapped[int] = mapped_column(Integer)
+    source_row: Mapped[int | None] = mapped_column(Integer)  # only for spreadsheet imports
     is_active: Mapped[bool] = mapped_column(Boolean, server_default="true")
     created_at: Mapped[datetime] = _now()
     updated_at: Mapped[datetime] = _now()
 
-    spec: Mapped[ProductSpecification] = relationship(
-        back_populates="product", cascade="all, delete-orphan", lazy="joined", innerjoin=True
+    # Phones only.
+    spec: Mapped[ProductSpecification | None] = relationship(
+        back_populates="product", cascade="all, delete-orphan", lazy="joined"
     )
 
 
+class ProductSourceRecord(Base):
+    """The record exactly as the source published it, apart from the normalised columns."""
+
+    __tablename__ = "product_source_records"
+
+    product_id: Mapped[int] = mapped_column(
+        ForeignKey("products.id", ondelete="CASCADE"), primary_key=True
+    )
+    product_type: Mapped[str | None] = mapped_column(String(80))
+    record: Mapped[dict] = mapped_column(JSONB)
+    # Other source records shown as this one product, such as one design for many phones.
+    grouped_ids: Mapped[list] = mapped_column(JSONB, server_default="[]")
+    imported_at: Mapped[datetime] = _now()
+
+
 class ProductSpecification(Base):
-    """NULL always means "not listed", never "no"."""
+    """Phone specifications. NULL always means "not listed", never "no"."""
 
     __tablename__ = "product_specifications"
 

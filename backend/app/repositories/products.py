@@ -2,17 +2,23 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from sqlalchemy import ColumnElement, and_, func, select
+from sqlalchemy import ColumnElement, Float, and_, cast, false, func, or_, select, true
 from sqlalchemy.orm import Session
 
-from app.models import CatalogueImport, Product
+from app.models import CatalogueImport, Product, ProductDocument, ProductEmbedding
 from app.models import ProductSpecification as Spec
 from app.schemas.state import Constraints
-from app.services.catalogue.fields import format_inr
+from app.services.catalogue.fields import ATTRIBUTES, format_inr, format_mass, format_number
+from app.services.catalogue.kinds import BY_KIND
+from app.services.catalogue.taxonomy import BY_CATEGORY
+
+# "S10" is not "S10 Plus", and "iPhone 11" is not "iPhone 11 Pro".
+LATER_MODEL = r" *(?:pro|plus|max|ultra|lite|mini|prime|edge|neo|play|power|\+)\M"
 
 
 @dataclass(frozen=True)
@@ -52,6 +58,10 @@ def requirements(constraints: Constraints) -> list[Requirement]:
     def add(key: str, label: str, column: Any, predicate: Any) -> None:
         found.append(Requirement(key, label, predicate, column.is_(None)))
 
+    # What it is comes first, so later counts are about headphones and not the whole catalogue.
+    if wanted := _product_requirement(c):
+        found.append(wanted)
+    found += [_attribute_requirement(key, text) for key, text in c.attributes.items()]
     if c.max_price is not None:
         add(
             "max_price",
@@ -129,10 +139,48 @@ def requirements(constraints: Constraints) -> list[Requirement]:
     return found
 
 
-def filter_products(
-    db: Session, constraints: Constraints
-) -> tuple[list[Product], int, list[FilterStep]]:
-    """Return eligible products, the catalogue size, and what each requirement removed."""
+def _attribute_requirement(key: str, text: str) -> Requirement:
+    field = ATTRIBUTES[key]
+    column = Product.attributes[key]
+    label = field.label
+    predicate: ColumnElement[bool]
+    if field.filter == "flag":
+        predicate = column.as_string() == ("true" if text == "yes" else "false")
+        label = label if text == "yes" else f"No {label}"
+    elif field.filter in ("min", "max"):
+        number = float(text[2:])
+        value = cast(column.as_string(), Float)
+        predicate = value >= number if text.startswith(">=") else value <= number
+        shown = format_mass(number) if field.kind == "mass" else format_number(number) + field.unit
+        label += f": {shown} or more" if text.startswith(">=") else f": up to {shown}"
+    elif field.filter == "fits":
+        # "iPhone 11" must not match a case that only fits the iPhone 11 Pro.
+        words = r"[^a-z0-9]*".join(re.escape(w) for w in re.findall(r"[a-z0-9]+", text.lower()))
+        predicate = column.as_string().op("~*")(rf"\m{words}\M(?!{LATER_MODEL})")
+        label += f" {text}"
+    else:
+        wanted = text.split("|")
+        predicate = func.lower(column.as_string()).in_([w.lower() for w in wanted])
+        label += f": {' or '.join(wanted)}"
+    # A product without the attribute gives NULL, which is never true.
+    return Requirement(key, label, predicate, column.as_string().is_(None))
+
+
+def _product_requirement(constraints: Constraints) -> Requirement | None:
+    kinds, categories = constraints.kinds, constraints.categories
+    if kinds:
+        names = " or ".join(BY_KIND[k].plural for k in kinds)
+        return Requirement(
+            "kinds", names[0].upper() + names[1:], Product.kind.in_(kinds), Product.kind.is_(None)
+        )
+    if categories:
+        names = " or ".join(BY_CATEGORY[c].label for c in categories)
+        return Requirement("categories", names, Product.category.in_(categories), false())
+    return None
+
+
+def filter_ids(db: Session, constraints: Constraints) -> tuple[list[int], int, list[FilterStep]]:
+    """Return eligible product ids, the catalogue size, and what each requirement removed."""
     wanted = requirements(constraints)
     counts = [func.count()]
     passed: list[ColumnElement[bool]] = []
@@ -140,21 +188,33 @@ def filter_products(
         counts.append(func.count().filter(*passed, requirement.unknown))
         passed.append(requirement.predicate)
         counts.append(func.count().filter(*passed))
-    row = db.execute(select(*counts).select_from(Product).join(Spec).where(Product.is_active)).one()
+    row = db.execute(
+        select(*counts).select_from(Product).outerjoin(Spec).where(Product.is_active)
+    ).one()
     steps: list[FilterStep] = []
     before = row[0]
     for index, requirement in enumerate(wanted):
         unknown, after = row[1 + 2 * index], row[2 + 2 * index]
         steps.append(FilterStep(requirement.key, requirement.label, before, after, unknown))
         before = after
-    products = (
-        db.scalars(
-            select(Product).join(Spec).where(Product.is_active, *passed).order_by(Product.id)
-        )
-        .unique()
-        .all()
+    ids = db.scalars(
+        select(Product.id).outerjoin(Spec).where(Product.is_active, *passed).order_by(Product.id)
     )
-    return list(products), row[0], steps
+    return list(ids), row[0], steps
+
+
+def load_products(db: Session, ids: Sequence[int]) -> list[Product]:
+    """Full rows in the order of the ids given."""
+    found = {p.id: p for p in db.scalars(select(Product).where(Product.id.in_(ids))).unique()}
+    return [found[i] for i in ids if i in found]
+
+
+def filter_products(
+    db: Session, constraints: Constraints
+) -> tuple[list[Product], int, list[FilterStep]]:
+    """The same with full rows. For small catalogues and for checks."""
+    ids, size, steps = filter_ids(db, constraints)
+    return load_products(db, ids), size, steps
 
 
 def get_products(
@@ -183,13 +243,13 @@ def related_products(
     cheaper: bool = False,
     constraints: Constraints | None = None,
 ) -> list[Product]:
-    """In-stock phones with the same 5G support and a similar price. Needs a listed price.
+    """The same kind of product, nearest in price, or nearest in meaning when no price is listed.
 
-    `cheaper` looks only below this phone's price, and further down. `constraints` are the
-    shopper's requirements, which still hold.
+    `cheaper` looks only below this product's price, so it needs one. `constraints` are the
+    shopper's requirements, which still hold. Nothing listed as out of stock is suggested.
     """
     if product.price is None:
-        return []
+        return [] if cheaper else _similar_products(db, product, limit, constraints)
     price = float(product.price)
     near = (
         and_(Product.price < product.price, Product.price >= price * 0.6)
@@ -198,15 +258,83 @@ def related_products(
     )
     query = (
         select(Product)
-        .join(Spec)
+        .outerjoin(Spec)
         .where(
-            Product.is_active, Product.id != product.id, Product.availability == "in_stock", near
+            Product.is_active,
+            Product.id != product.id,
+            Product.category == product.category,
+            Product.availability == "in_stock",
+            near,
         )
         .order_by(func.abs(Product.price - product.price), Product.id)
         .limit(limit)
     )
-    if product.spec.supports_5g is not None:
+    if product.kind:
+        query = query.where(Product.kind == product.kind)
+    if product.spec is not None and product.spec.supports_5g is not None:
         query = query.where(Spec.supports_5g.is_(product.spec.supports_5g))
     for requirement in requirements(constraints) if constraints else ():
         query = query.where(requirement.predicate)
     return list(db.scalars(query).unique())
+
+
+def _similar_products(
+    db: Session, product: Product, limit: int, constraints: Constraints | None
+) -> list[Product]:
+    """Closest listings by meaning among the same kind, one per design."""
+    own = db.execute(
+        select(ProductEmbedding)
+        .join(ProductDocument, ProductDocument.id == ProductEmbedding.document_id)
+        .where(ProductDocument.product_id == product.id, ProductDocument.chunk_index == 0)
+        .order_by(ProductEmbedding.id.desc())
+        .limit(1)
+    ).scalar()
+    if own is None:
+        return []
+    query = (
+        select(Product)
+        .outerjoin(Spec)
+        .join(ProductDocument, ProductDocument.product_id == Product.id)
+        .join(ProductEmbedding, ProductEmbedding.document_id == ProductDocument.id)
+        .where(
+            Product.is_active,
+            Product.id != product.id,
+            Product.category == product.category,
+            Product.kind == product.kind if product.kind else true(),
+            Product.availability != "out_of_stock",
+            or_(Product.family.is_(None), Product.family != (product.family or "")),
+            ProductEmbedding.embedding_model == own.embedding_model,
+            ProductEmbedding.embedding_version == own.embedding_version,
+        )
+        .order_by(ProductEmbedding.embedding.cosine_distance(own.embedding), Product.id)
+        .limit(limit * 6)
+    )
+    for requirement in requirements(constraints) if constraints else ():
+        query = query.where(requirement.predicate)
+    found: list[Product] = []
+    families: set[str] = set()
+    for candidate in db.scalars(query).unique():
+        if candidate.family and candidate.family in families:
+            continue
+        families.add(candidate.family or "")
+        found.append(candidate)
+    return found[:limit]
+
+
+def other_versions(db: Session, product: Product, limit: int) -> list[Product]:
+    """Listings of the same design in another colour, size or pack, as the importer grouped them."""
+    if not product.family:
+        return []
+    return list(
+        db.scalars(
+            select(Product)
+            .where(
+                Product.is_active,
+                Product.family == product.family,
+                Product.category == product.category,
+                Product.id != product.id,
+            )
+            .order_by(Product.title, Product.id)
+            .limit(limit)
+        ).unique()
+    )

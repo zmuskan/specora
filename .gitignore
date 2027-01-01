@@ -19,6 +19,8 @@ htmlcov/
 # Local data: the catalogue, datasets, embeddings, models, reports
 /data/*
 !/data/README.md
+# A small sample of an openly licensed dataset, for the tests
+!/data/abo-sample/
 /models/
 *.parquet
 *.npy

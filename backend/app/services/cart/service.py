@@ -15,6 +15,7 @@ from app.repositories.products import get_products
 from app.schemas.api import MAX_QUANTITY, Cart, CartLine
 from app.services.catalogue.fields import format_inr
 from app.services.catalogue.presenter import card
+from app.services.catalogue.sources import source
 
 
 def find_session(db: Session, identifier: str | None) -> ShoppingSession | None:
@@ -34,14 +35,19 @@ def create_session(db: Session) -> ShoppingSession:
 
 def _problem(product: Product) -> str | None:
     if not product.is_active:
-        return "This phone is no longer in the catalogue."
+        return "This product is no longer in the catalogue."
     if product.price is None:
-        return "This phone has no listed price."
+        return "This product has no listed price."
     if product.availability == "out_of_stock":
-        return "This phone is out of stock."
+        return "This product is out of stock."
     if product.availability == "unknown":
-        return "The catalogue does not say whether this phone is in stock."
+        return "The catalogue does not say whether this product is in stock."
     return None
+
+
+def _can_save(product: Product) -> bool:
+    """A reference catalogue sells nothing, so its products can be kept as a list of choices."""
+    return product.is_active and source(product.source).reference_only
 
 
 def view(db: Session, session: ShoppingSession | None) -> Cart:
@@ -66,25 +72,26 @@ def view(db: Session, session: ShoppingSession | None) -> Cart:
                 product=card(item.product),
                 quantity=item.quantity,
                 line_total=float(total) if total is not None else None,
-                line_total_display=format_inr(total) if total is not None else "Not included",
+                line_total_display=format_inr(total) if total is not None else "Not listed",
                 purchasable=problem is None,
                 problem=problem,
             )
         )
+    priced = not lines or any(line.line_total is not None for line in lines)
     return Cart(
         items=lines,
         item_count=sum(line.quantity for line in lines),
-        subtotal=float(subtotal),
-        subtotal_display=format_inr(subtotal),
+        subtotal=float(subtotal) if priced else None,
+        subtotal_display=format_inr(subtotal) if priced else "No prices listed",
     )
 
 
 def add(db: Session, session: ShoppingSession, product_id: str, quantity: int) -> None:
     products = get_products(db, [product_id])
     if not products:
-        raise ApiError(404, "product_not_found", "That phone is not in the catalogue.")
+        raise ApiError(404, "product_not_found", "That product is not in the catalogue.")
     product = products[0]
-    if problem := _problem(product):
+    if (problem := _problem(product)) and not _can_save(product):
         raise ApiError(409, "not_purchasable", problem)
     # One statement, so two quick clicks cannot lose an update or pass the limit.
     statement = insert(CartItem).values(
@@ -99,7 +106,7 @@ def add(db: Session, session: ShoppingSession, product_id: str, quantity: int) -
     ).first()
     if added is None:
         raise ApiError(
-            409, "quantity_limit", f"You can have up to {MAX_QUANTITY} of one phone in the cart."
+            409, "quantity_limit", f"You can have up to {MAX_QUANTITY} of one product in the cart."
         )
     session.updated_at = func.now()
 

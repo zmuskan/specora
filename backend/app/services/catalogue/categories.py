@@ -1,37 +1,82 @@
-"""Shopping shortcuts. Each is a set of requirements, and its count comes from the catalogue."""
+"""Shelves and filters, counted from what the catalogue really holds."""
 
 from __future__ import annotations
 
-from sqlalchemy.orm import Session
+from collections import Counter
+from collections.abc import Sequence
 
-from app.repositories.products import filter_products
-from app.schemas.api import Category
-from app.schemas.state import Constraints
+from app.schemas.api import Category, Facet, KindCount, OptionCount
+from app.services.catalogue.fields import BY_KEY, Facts
+from app.services.catalogue.kinds import BY_KIND
+from app.services.catalogue.taxonomy import BY_CATEGORY, CATEGORIES
+from app.services.retrieval.service import CatalogueIndex
 
-CATEGORIES = (
-    ("under-15000", "Under ₹15,000", "Lower-priced phones", {"max_price": 15000}),
-    ("under-25000", "Under ₹25,000", "Mid-priced and below", {"max_price": 25000}),
-    ("5g", "5G phones", "Listed with 5G support", {"supports_5g": True}),
-    ("big-battery", "6000 mAh and up", "Largest listed batteries", {"min_battery_mah": 6000}),
-    ("storage", "256 GB and up", "Room for photos and apps", {"min_storage_gb": 256}),
-    ("light", "180 g or lighter", "Easier to hold", {"max_weight_g": 180}),
-    ("water", "IP67 and up", "Rated against water", {"water_resistance": "IP67"}),
-    ("nfc", "With NFC", "Listed with NFC support", {"supports_nfc": True}),
-)
+MAX_OPTIONS = 20
+MIN_LISTED = 2  # a filter that one product can pass is not worth a control
 
 
-def list_categories(db: Session) -> list[Category]:
-    found = []
-    for key, title, description, constraints in CATEGORIES:
-        products, _, _ = filter_products(db, Constraints(**constraints))
-        if products:
-            found.append(
-                Category(
-                    key=key,
-                    title=title,
-                    description=description,
-                    count=len(products),
-                    constraints=constraints,
+def list_categories(index: CatalogueIndex) -> list[Category]:
+    """Every shelf with products on it. The picture is the first product of its largest kind."""
+    main: dict[str, str] = {}
+    for key, _ in index.kinds.most_common():
+        main.setdefault(BY_KIND[key].category, key)
+    first: dict[str, Facts] = {}
+    for product in sorted(index.facts.values(), key=lambda p: (index.browse[p.id], p.id)):
+        if product.image_url and main.get(product.category) in (None, product.kind):
+            first.setdefault(product.category, product)
+    return [
+        Category(
+            key=shelf.key,
+            label=shelf.label,
+            group=shelf.group,
+            count=index.categories[shelf.key],
+            image_url=first[shelf.key].image_url if shelf.key in first else None,
+            kinds=[
+                KindCount(
+                    key=key, label=BY_KIND[key].plural[0].upper() + BY_KIND[key].plural[1:], count=n
                 )
+                for key, n in index.kinds.most_common()
+                if BY_KIND[key].category == shelf.key
+            ],
+        )
+        for shelf in CATEGORIES
+        if index.categories[shelf.key]
+    ]
+
+
+def list_facets(products: Sequence[Facts], shelves: Sequence[str]) -> list[Facet]:
+    """Filters for the shelves in view. Without a shelf there are none, as few facts are shared."""
+    keys = list(
+        dict.fromkeys(k for s in shelves if s != "phones" for k in BY_CATEGORY[s].attributes)
+    )
+    facets = []
+    for key in keys:
+        field = BY_KEY[key]
+        values = [v for p in products if (v := field.value(p)) is not None]
+        if len(values) < MIN_LISTED or field.filter in ("", "fits"):
+            continue
+        numeric = field.filter in ("min", "max")
+        if numeric and min(values) == max(values):
+            continue
+        options = (
+            []
+            if numeric
+            else Counter(field.display(p) for p in products if field.value(p) is not None)
+        )
+        facets.append(
+            Facet(
+                key=key,
+                label=field.label,
+                type=field.filter,
+                unit="kg" if field.kind == "mass" else field.unit.strip(),
+                listed=len(values),
+                total=len(products),
+                options=[
+                    OptionCount(value=v, count=n)
+                    for v, n in (options.most_common(MAX_OPTIONS) if options else [])
+                ],
+                low=float(min(values)) if numeric else None,
+                high=float(max(values)) if numeric else None,
             )
-    return found
+        )
+    return facets

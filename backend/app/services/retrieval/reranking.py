@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import threading
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Collection, Sequence
 from functools import lru_cache
 
 import numpy as np
@@ -19,7 +19,7 @@ TITLE_WEIGHT = 0.2
 def rerank_with_features(
     query: str,
     candidates: list[Candidate],
-    title_of: Callable[[object], str],
+    title_of: Callable[[object], str | Collection[str]],
     title_weight: float = TITLE_WEIGHT,
 ) -> list[Candidate]:
     """Blend the normalised fusion score with how much of the query the title covers."""

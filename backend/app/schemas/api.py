@@ -33,11 +33,17 @@ class SpecValue(BaseModel):
 class ProductCard(BaseModel):
     id: str
     title: str
+    name: str  # the title without the brand
     brand: str
+    category: str
+    category_label: str
+    kind: str | None
+    kind_label: str | None
     price: float | None
     price_display: str
     availability: Literal["in_stock", "out_of_stock", "unknown"]
     image_url: str | None
+    image_count: int
     lead_feature: str | None  # the first of the catalogue's key features
     highlights: list[SpecValue]
 
@@ -66,14 +72,39 @@ class GroundedAnswer(BaseModel):
     generated_by: str
 
 
+class ProductImage(BaseModel):
+    url: str
+    width: int | None
+    height: int | None
+
+
+class SourceInfo(BaseModel):
+    key: str
+    name: str
+    url: str | None
+    licence: str | None
+    licence_url: str | None
+    credit: str | None
+    changes: str | None
+    note: str | None
+
+
 class ProductDetail(ProductCard):
+    images: list[ProductImage]
     description: str | None
+    features: list[str]  # the listing's own points, one per line
     specifications: list[SpecValue]
     other_attributes: dict[str, str]
     source: str
     source_record: str
-    strengths: list[str]  # where it stands among the other listed phones
+    source_url: str | None
+    source_info: SourceInfo
+    # Attribute -> the listing's own words it was read from.
+    attribute_sources: dict[str, str]
+    grouped_listings: int  # how many source listings this one product stands for
+    strengths: list[str]  # where it stands among the other listed products of its kind
     considerations: list[str]  # where it trails them, and what is not listed
+    versions: list[ProductCard]  # the same design in another colour, size or pack
     related: list[ProductCard]
 
 
@@ -109,6 +140,14 @@ class RecommendedProduct(BaseModel):
     retrieval: RetrievalTrace | None
 
 
+class Relaxed(BaseModel):
+    """What dropping the requirements that leave nothing would show."""
+
+    keys: list[str]
+    labels: list[str]
+    total: int
+
+
 class SearchResponse(BaseModel):
     status: Literal["success", "no_results", "clarification"]
     message: str
@@ -121,6 +160,7 @@ class SearchResponse(BaseModel):
     items: list[RecommendedProduct]
     retrieval_mode: str
     notes: list[str]
+    relaxed: Relaxed | None = None
     clarification: str | None = None
     interpreter: str = "rules"
 
@@ -128,7 +168,7 @@ class SearchResponse(BaseModel):
 class SearchRequest(Strict):
     query: str = Field("", max_length=500)
     state: ShoppingState | None = None
-    page: int = Field(1, ge=1, le=500)
+    page: int = Field(1, ge=1, le=5000)
     page_size: int = Field(12, ge=1, le=48)
 
 
@@ -140,6 +180,8 @@ class RecommendationRequest(Strict):
 
 class ChatRequest(Strict):
     message: Message
+    # Products on the page or in the comparison tray, so "compare these two" means them.
+    focus: list[ProductId] = Field(default_factory=list, max_length=3)
     # The filters now on screen. Without it, the saved conversation state is used.
     state: ShoppingState | None = None
 
@@ -150,6 +192,7 @@ class ChatResponse(BaseModel):
     state: ShoppingState
     products: list[ProductCard]
     total: int | None
+    relaxed: Relaxed | None = None
     compare_ids: list[str]
     notes: list[str]
     interpreter: str
@@ -194,7 +237,7 @@ class CartLine(BaseModel):
 class Cart(BaseModel):
     items: list[CartLine]
     item_count: int
-    subtotal: float
+    subtotal: float | None  # None when nothing in the cart has a price
     subtotal_display: str
 
 
@@ -204,12 +247,19 @@ class CheckoutPreview(BaseModel):
     cart: Cart
 
 
+class KindCount(BaseModel):
+    key: str
+    label: str
+    count: int
+
+
 class Category(BaseModel):
     key: str
-    title: str
-    description: str
+    label: str
+    group: str
     count: int
-    constraints: dict[str, object]
+    image_url: str | None
+    kinds: list[KindCount]
 
 
 class BrandCount(BaseModel):
@@ -217,7 +267,27 @@ class BrandCount(BaseModel):
     count: int
 
 
+class OptionCount(BaseModel):
+    value: str
+    count: int
+
+
+class Facet(BaseModel):
+    """A category attribute shoppers can filter by, with what this catalogue lists for it."""
+
+    key: str
+    label: str
+    type: Literal["flag", "min", "max", "options"]
+    unit: str
+    listed: int  # how many products here list it
+    total: int
+    options: list[OptionCount]
+    low: float | None
+    high: float | None
+
+
 class FilterOptions(BaseModel):
+    facets: list[Facet]
     brands: list[BrandCount]
     price_min: float | None
     price_max: float | None
@@ -229,8 +299,12 @@ class FilterOptions(BaseModel):
 
 class CatalogueInfo(BaseModel):
     source: str | None
-    is_demonstration: bool  # made-up sample phones, not the owner's catalogue
+    is_demonstration: bool  # made-up sample phones, used for tests
+    samples: int  # how many of the products are those made-up phones
     products: int
+    categories: int
+    has_prices: bool
+    source_info: SourceInfo | None
 
 
 class Health(BaseModel):

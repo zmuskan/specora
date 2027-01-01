@@ -5,7 +5,7 @@ from __future__ import annotations
 import math
 import re
 from collections import Counter, defaultdict
-from collections.abc import Hashable, Iterable, Sequence
+from collections.abc import Collection, Hashable, Iterable, Sequence
 
 TOKEN = re.compile(r"[a-z0-9]+")
 STOPWORDS = frozenset(
@@ -33,6 +33,26 @@ SYNONYMS = {
     "speakers": "speaker",
     "earbuds": "earbud",
     "waterproof": "water",
+    "headphone": "headphones",
+    "earphone": "earphones",
+    "chairs": "chair",
+    "sofas": "sofa",
+    "couch": "sofa",
+    "couches": "sofa",
+    "tables": "table",
+    "desks": "desk",
+    "lamps": "lamp",
+    "lights": "light",
+    "rugs": "rug",
+    "beds": "bed",
+    "shelves": "shelf",
+    "cables": "cable",
+    "chargers": "charger",
+    "cases": "case",
+    "covers": "cover",
+    "grey": "gray",
+    "colour": "color",
+    "wooden": "wood",
 }
 
 
@@ -84,10 +104,10 @@ class BM25Index:
         return any(token in self._weights for token in tokenize(query))
 
 
-def title_coverage(query: str, title: str) -> float:
+def title_coverage(query: str, title: str | Collection[str]) -> float:
     """Share of the query's words that appear in the title. Generic words do not count."""
     words: Sequence[str] = [t for t in dict.fromkeys(tokenize(query)) if t != "phone"]
     if not words:
         return 0.0
-    present = set(tokenize(title))
+    present = set(tokenize(title)) if isinstance(title, str) else title
     return sum(w in present for w in words) / len(words)

@@ -16,11 +16,13 @@ def in_stock(client, count=2):
 def test_health_reports_what_is_loaded(client):
     body = client.get("/api/health").json()
     assert body["status"] == "ok"
-    assert body["catalogue"] == {
+    expected = {
         "source": "demonstration",
         "is_demonstration": True,
         "products": 60,
+        "categories": 1,
     }
+    assert expected.items() <= body["catalogue"].items()
     assert body["dense_retrieval"] is True and body["generation_provider"] is False
 
 
@@ -141,8 +143,13 @@ def test_compare(client):
 
 def test_categories_count_what_a_search_returns(client):
     for category in client.get("/api/categories").json():
-        found = client.get("/api/search", params=category["constraints"]).json()
+        found = client.get("/api/search", params={"categories": category["key"]}).json()
         assert found["total"] == category["count"] > 0
+        for kind in category["kinds"]:
+            assert (
+                client.get("/api/search", params={"kinds": kind["key"]}).json()["total"]
+                == kind["count"]
+            )
     options = client.get("/api/filters").json()
     assert sum(b["count"] for b in options["brands"]) == options["total"] == 60
 
