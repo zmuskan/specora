@@ -6,6 +6,8 @@ A smartphone shop that understands requests written in plain language, checks ev
 
 ![Specora home page](docs/images/home.png)
 
+![The camera move, at the glass of one lens](docs/images/close-up.png)
+
 ![Search results for "5G phone under ₹35,000 with good battery"](docs/images/search.png)
 
 *The phones shown are 60 made-up sample records, and the bar at the top of every page says so. The original catalogue is private and is not in this repository.*
@@ -21,6 +23,7 @@ A smartphone shop that understands requests written in plain language, checks ev
 
 ## Features
 
+- **An opening picture you can explore.** A dark studio with the search on it. Drag, swipe or use the buttons to move the camera from the whole phone to the glass of one lens. Every frame is an original 3D render, labelled as an illustration.
 - **Search by sentence.** "5G phone under ₹30,000 with 8GB RAM" becomes filters you can see, change and remove.
 - **Strict must-haves.** A phone with an unlisted value never passes, and the page shows how many each requirement removed.
 - **Shoppie.** A guide that remembers earlier requirements: "only Cedar", "now prioritise battery", "remove my budget". It answers "which one has the better battery?" about the phones on show, suggests alternatives to a phone, and says so when you have changed the filters since its last answer.
@@ -120,8 +123,8 @@ The end-to-end tests need the API running with the demonstration catalogue and `
 | Suite | Last result (2027-01-01) |
 |---|---|
 | Backend | 163 passed |
-| Frontend unit | 33 passed |
-| End to end, desktop and phone: a whole visit checked against the API, every main control, five kinds of backend failure, accessibility, and page widths from 360 to 1440 px | 65 passed, 1 skipped (the keyboard test on a phone) |
+| Frontend unit | 41 passed |
+| End to end, desktop and phone: a whole visit checked against the API, every main control, five kinds of backend failure, the opening picture by button, key, mouse and swipe, accessibility, and page widths from 360 to 1440 px | 77 passed, 5 skipped (each needs a keyboard, a mouse or a touch screen that the device lacks) |
 
 ## Measured results
 

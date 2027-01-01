@@ -17,7 +17,8 @@ All of them live in `frontend/app/globals.css`. Components use the names, never 
 | `forest` | `#34483F` | Selected, active and hover states only |
 | `moss` | `#E8E9E1` | Selected surfaces, and an image stage on hover |
 | `olive` | `#858675` | Reserved for small marks. Not used for text |
-| `studio` | `#171916` | The one dark section, on the home page |
+| `studio` | `#171916` | The dark Shoppie section on the home page |
+| `night` | `#0D0907` | Where the home page picture ends. Nowhere else |
 | `alert` | `#8C3A26` | Problems. The only addition to the brief's palette |
 
 Corners are 2 px. Dividers are hairlines, and cards have no boxes. Sections are separated by one measure (`.section`), inside one container (`.page`, 1440 px at most).
@@ -28,7 +29,7 @@ Four fine corner marks frame a phone and close in when it fits. They stand for w
 
 | Where | What it says |
 |---|---|
-| Home page scenes, product gallery, comparison | This is the phone being looked at |
+| Home page scenes below the hero, product gallery, comparison | This is the phone being looked at |
 | A card, on hover | The marks appear |
 | A card being compared, and the first answer to a search ("Closest fit") | The marks close in and turn forest green |
 | The Compare button and Shoppie's name | The marks in miniature. The centre fills when the phone is chosen |
@@ -56,9 +57,29 @@ The catalogue has no photographs, and the demonstration phones don't exist. So t
 
 `frontend/assets/source/render_devices.py` is the whole scene. Render with Blender, then run `pack_images.py`.
 
+## The opening picture
+
+The home page opens on a dark studio that runs edge to edge, behind the navigation and without a frame. It is a deliberate contrast. Everything after it is porcelain again.
+
+- **Layers.** The empty studio, then "The right fit." as real text, then the phone. Each is measured in widths of the picture, so the phone covers the same part of the "t" and the "f" at every size.
+- **Two compositions.** Wide screens get a 16:9 picture with the search on it. Phones get a 4:5 picture of their own, with the type on two lines and the search below it, so nothing covers the search.
+- **Header.** Clear over the picture, dark while the picture scrolls past, porcelain after it or when a panel opens.
+
+### The camera move
+
+"Look closer" moves from the whole phone to the camera, its rings and its glass, then back. It works with the buttons, the named steps, a mouse drag, a sideways swipe, the arrow keys, Home, End and Escape. Vertical swipes still scroll the page. On wide screens the words step aside while the camera is close, and come back when it closes.
+
+- Every frame is a separate 3D render along one camera path: 16 for wide screens and 16 for phones. It is not one picture enlarged. Between two frames the site scales and blends them so the lens stays in place. The arithmetic is in `frontend/lib/camera-path.ts` and is tested.
+- The pictures show a 3D model of a phone that doesn't exist. The captions describe what was modelled. They claim nothing about focal length, aperture or image quality.
+- With a mouse, the phone turns up to 5 degrees as the pointer crosses the picture. These are 13 more renders, so the reflections travel across the glass as they would on an object.
+- No frame is fetched until someone moves the pointer over the picture or asks to look closer.
+- With reduced motion there is no turn and no zoom, and only the four still close-ups are fetched. If they fail to load, the picture stays and a line says so.
+
+`render_cinema.py` is the scene and the camera path. Run `pack_cinema.py` on its output.
+
 ## Motion
 
-Short, eased and never needed to understand the page. There is no animation library.
+Short, eased and never needed to understand the page. There is no animation library and no WebGL.
 
 - Sections rise a little as they scroll into view. Text only moves and never fades, so it is always readable.
 - On hover, a phone shifts 6 px, its stage changes tone and the corner marks appear.
