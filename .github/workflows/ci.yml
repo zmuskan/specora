@@ -58,7 +58,8 @@ jobs:
           uv run alembic upgrade head
           uv run python -m tests.fixture_catalogue ../data/test-fixture.xlsx
           uv run python -m scripts.import_catalogue ../data/test-fixture.xlsx --source test-fixture
-          nohup uv run uvicorn app.main:app --port 8000 > api.log 2>&1 &
+          # Not "uv run": it holds the cache lock while the server runs, and the cleanup step needs it.
+          nohup .venv/bin/uvicorn app.main:app --port 8000 > api.log 2>&1 &
           curl --retry 20 --retry-delay 1 --retry-connrefused -fsS http://localhost:8000/api/health
       - name: End-to-end tests
         working-directory: frontend
