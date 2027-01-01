@@ -60,6 +60,20 @@ Phones missing from a later import are marked inactive, not deleted.
 
 Next.js App Router. Pages render on the server from the API. The search state lives in the address, so a results page can be shared, reloaded and stepped back through. Shoppie reads and updates the same state as the filters. TypeScript types are generated from the API's OpenAPI schema (`npm run types`).
 
+Each kind of state has one owner:
+
+| State | Owner | Lasts |
+|---|---|---|
+| Query, filters, sort, page | The address. `asked` keeps the shopper's own sentence for display | As long as the link |
+| Results, counts, filter labels | The API's answer to that address. Never worked out in the browser | One page view |
+| Cart | The database, by session cookie. The browser shows the newest answer and ignores one that arrives late | 30 days or until the cookie goes |
+| Comparison list | `localStorage`. Opening a comparison link replaces it | Until cleared |
+| Shoppie's conversation, and the last search for other pages to return to | `sessionStorage` | The tab |
+
+Shoppie sends the last search with every message, so it always works from the filters on show. If they were changed by hand since its last answer, it says so.
+
+Every reply is checked for the parts a page needs before it is used. A reply that is missing them, is not JSON, or takes too long becomes a plain message with a way to try again, and never an empty or made-up result. Time limits are 15 seconds for a page, 18 for the cart and 30 for Shoppie.
+
 The browser only talks to the site. `/api/*` is forwarded to `BACKEND_URL`, so the cookie is first-party and the API can stay private.
 
 ## Security and reliability

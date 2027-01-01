@@ -24,6 +24,19 @@ One item is one fact: phone, field, displayed value, source, catalogue record an
 
 All sentences pass the same validation. If any sentence from a model fails, the whole model answer is discarded and the rule-based one is used.
 
+If the model fails or is too slow, the rules write the answer, the model is not asked again for that message, and Shoppie says the optional model isn't answering.
+
+## Follow-up questions
+
+| The shopper says | What happens |
+|---|---|
+| "Which one has the better battery?", "what about the camera?", "what is the trade-off?" | The phones just shown are compared, on that field or on every measurable one. A missing value is named |
+| "Show me cheaper alternatives" | Lowest price first, with every requirement kept. If nothing costs less than what was shown, it says so |
+| "Alternatives to the Alder Pro 4G", "something cheaper than this one" | In-stock phones near that price, or below it, with the same 5G support and every requirement kept |
+| "Which one…" with nothing shown | It asks what to compare instead of guessing |
+
+These answers are worded from facts like any other, and none of them changes which phones are eligible.
+
 ## Validation rejects
 
 - a missing or unknown citation

@@ -23,10 +23,11 @@ A smartphone shop that understands requests written in plain language, checks ev
 
 - **Search by sentence.** "5G phone under ₹30,000 with 8GB RAM" becomes filters you can see, change and remove.
 - **Strict must-haves.** A phone with an unlisted value never passes, and the page shows how many each requirement removed.
-- **Shoppie.** A guide that remembers earlier requirements: "only Cedar", "now prioritise battery", "remove my budget". It also compares phones and explains specifications.
+- **Shoppie.** A guide that remembers earlier requirements: "only Cedar", "now prioritise battery", "remove my budget". It answers "which one has the better battery?" about the phones on show, suggests alternatives to a phone, and says so when you have changed the filters since its last answer.
 - **Sources.** Every product statement cites a catalogue record. Missing values are shown as "Not listed", never as "No".
 - **Browsing.** A Discover menu of needs and brands, short lists, filters, sorting, recently viewed phones and similarly priced phones. Product pages show where a phone is ahead of the others and what is worth checking, as plain counts of listed values.
 - **Comparison** of up to three phones, a **cart** that survives a reload, and a **checkout preview** that places no order.
+- **Plain failures.** If the API is down, slow, empty or sends something unreadable, each page says so and offers to try again. Nothing stands in for a real result.
 
 | Shoppie | Comparison |
 |---|---|
@@ -118,9 +119,9 @@ The end-to-end tests need the API running with the demonstration catalogue and `
 
 | Suite | Last result (2027-01-01) |
 |---|---|
-| Backend | 150 passed |
-| Frontend unit | 21 passed |
-| End to end, desktop and phone, with accessibility checks and page widths from 360 to 1440 px | 41 passed, 1 skipped (the keyboard test on a phone) |
+| Backend | 163 passed |
+| Frontend unit | 33 passed |
+| End to end, desktop and phone: a whole visit checked against the API, every main control, five kinds of backend failure, accessibility, and page widths from 360 to 1440 px | 65 passed, 1 skipped (the keyboard test on a phone) |
 
 ## Measured results
 
@@ -161,7 +162,7 @@ See the [Dataset card](docs/DATASET_CARD.md).
 ## Known limitations
 
 - The real catalogue has not been imported or measured.
-- There are no product photos. Cards use original illustrations of an unbranded phone, labelled as such. Add an Image URL column to show photos.
+- There are no product photos. The pictures are original illustrations of six unbranded phones, labelled as such. Add an Image URL column to show photos.
 - "More than 8GB" is treated as "8GB or more".
 - Shoppie keeps earlier requirements until you change them or say "start over".
 - English only. Requests are read by rules, so unusual wording may be treated as search words.
