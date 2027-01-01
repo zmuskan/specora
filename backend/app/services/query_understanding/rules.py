@@ -123,6 +123,8 @@ PREFERENCES = {
 # These words also describe features in the product text, so retrieval should still see them.
 KEEP_FOR_SEARCH = re.compile(r"camera|photo|picture|selfie|gaming|game|compact", re.I)
 
+SORT_BY = r"(?:sort|order|rank|arrange)(?:ed)?(?: (?:it|them|these|those|(?:the )?(?:results?|phones?)))? by (?:the )?"
+
 SORTS = (
     (
         "price_high",
@@ -142,6 +144,20 @@ SORTS = (
         "display_high",
         r"(?:the )?(?:highest (?:display )?refresh(?: rate)?|smoothest (?:display|screen))",
     ),
+)
+# "sort by battery" names a field. Checked first, so "sort" is never left as a search word.
+SORT_FIELDS = (
+    (
+        "price_high",
+        r"(?:highest price|most expensive|costliest|price[,: ]+(?:high(?:est)?(?: to low| first)?|descending))",
+    ),
+    (
+        "price_low",
+        r"(?:price(?:[,: ]+(?:low(?:est)?(?: to high| first)?|ascending))?|lowest price|cheapest|cost)",
+    ),
+    ("battery_high", r"(?:(?:largest |biggest |highest )?battery(?: capacity| size| life)?|mah)"),
+    ("weight_low", r"(?:weight|lightest)"),
+    ("display_high", r"(?:(?:highest )?refresh(?: rate)?|display|screen)"),
 )
 RANKED = r"(?:cheapest|most expensive|lowest priced|highest priced|lightest|best)"
 
@@ -201,22 +217,41 @@ def _count(text: str) -> int:
     return int(text) if text.isdigit() else NUMBER_WORDS[text]
 
 
+# "6GB/128GB", "(8GB RAM + 256GB)" or "256GB" at the end of a shop's product name.
+VARIANT = re.compile(r"(?: \d{1,2} ?gb(?: ram)?)?(?: \d{2,4} ?gb| \d ?tb)(?: storage)?$")
+# Words that turn a model name into a different phone: "Edge 60" is not "Edge 60 Pro".
+OTHER_MODEL = r"(?![^a-z0-9]*(?:pro|plus|ultra|lite|power|turbo|fusion|neo|se|fe|mini)\b)"
+
+
 def _find_products(message: _Text, vocabulary: Vocabulary) -> list[str]:
-    """Longest titles first, so "Pro Max" is not mistaken for "Pro"."""
-    names: dict[str, list[str]] = {}
+    """Longest names first, so "Pro Max" is not mistaken for "Pro".
+
+    Shoppers leave out the memory size, "5G" and sometimes the brand. A name without its memory
+    size means every size of that one phone. Any other shared short name is ambiguous, so unused.
+    """
+    names: dict[str, dict[str, list[str]]] = {}  # name -> phone -> its memory sizes
     for product_id, title in vocabulary.titles:
         full = normalize_text(title)
-        names.setdefault(full, []).append(product_id)
-        names.setdefault(re.sub(r" [45]g$", "", full), []).append(product_id)
+        phone = VARIANT.sub("", full)
+        short = re.sub(r" [45]g$", "", phone)
+        forms = {phone, short}
+        for brand in vocabulary.brands:
+            prefix = normalize_text(brand) + " "
+            forms |= {f.removeprefix(prefix) for f in (phone, short) if re.search(r"\d", f)}
+        names.setdefault(full, {}).setdefault(full, []).append(product_id)
+        for form in forms - {full}:
+            names.setdefault(form, {}).setdefault(phone, []).append(product_id)
     found: list[tuple[int, str]] = []
     for name in sorted(names, key=len, reverse=True):
-        # A short name shared by two phones (4G and 5G) is not a unique match.
-        if len(set(names[name])) != 1 or " " not in name:
+        if len(names[name]) != 1 or " " not in name:
             continue
-        pattern = r"\b" + r"[\s-]*".join(map(re.escape, name.split())) + r"\b"
+        (products,) = names[name].values()
+        if name in {normalize_text(t) for _, t in vocabulary.titles} and len(products) > 1:
+            continue  # two records with the same full name
+        pattern = r"\b" + r"[^a-z0-9]*".join(map(re.escape, name.split())) + r"\b" + OTHER_MODEL
         match = re.search(pattern, message.text)
         if match:
-            found.append((match.start(), names[name][0]))
+            found += [(match.start(), product) for product in products]
             blank = " " * (match.end() - match.start())
             message.text = message.text[: match.start()] + blank + message.text[match.end() :]
     return [product_id for _, product_id in sorted(found)]
@@ -424,10 +459,11 @@ def _removal_rules(message: _Text) -> None:
 def _preference_rules(message: _Text) -> None:
     result = message.result
     original = message.text
-    for name, label in SORTS:
+    for name, label in (*((n, SORT_BY + f) for n, f in SORT_FIELDS), *SORTS):
         if message.take(rf"\b{label}\b"):
             result.sort_by = name
             break
+    message.take(rf"\b{SORT_BY}")  # a field there is no order for, such as the camera
     found: list[tuple[int, str]] = []
     for name, pattern in PREFERENCES.items():
         match = re.search(rf"\b(?:{pattern})\b", message.text)

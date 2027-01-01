@@ -166,6 +166,65 @@ def test_sorting_and_counts():
     assert read("top 5 phones under 20000").limit == 5
 
 
+@pytest.mark.parametrize(
+    ("text", "order"),
+    [
+        ("sort by battery", "battery_high"),
+        ("sort them by lightest", "weight_low"),
+        ("order the results by price", "price_low"),
+        ("sort by price high to low", "price_high"),
+        ("sort by price: low to high", "price_low"),
+        ("sort by refresh rate", "display_high"),
+    ],
+)
+def test_sort_by_a_field_changes_only_the_order(text, order):
+    result = read(text)
+    assert result.sort_by == order
+    assert not result.search_text
+    assert not result.set_constraints
+
+
+def test_sort_is_never_a_search_word():
+    # There is no camera order, and "camera" stays a search word as it does everywhere else.
+    assert read("sort by camera").search_text == "camera"
+
+
+# Shops write the memory size into the name. These are format examples, not catalogue data.
+REAL_STYLE = Vocabulary(
+    brands=("vivo", "Samsung", "realme", "Motorola"),
+    titles=(
+        ("R1", "vivo T5x 5G 6GB/128GB"),
+        ("R2", "vivo T5x 5G 8GB/128GB"),
+        ("R3", "Samsung Galaxy A36 5G (8GB RAM + 128GB)"),
+        ("R4", "realme P4 5G 6GB/128GB"),
+        ("R5", "realme P4 Power 5G 8GB/256GB"),
+        ("R6", "Motorola Edge 60 Fusion 8GB/128GB"),
+    ),
+)
+
+
+@pytest.mark.parametrize(
+    ("text", "ids"),
+    [
+        ("does the vivo T5x 5G 6GB/128GB have NFC?", ["R1"]),
+        ("does the vivo T5x have NFC?", ["R1", "R2"]),
+        ("does the Samsung Galaxy A36 5G (8GB RAM + 128GB) have NFC?", ["R3"]),
+        ("does the galaxy a36 have NFC?", ["R3"]),
+        ("does the realme P4 have NFC?", ["R4"]),
+        ("does the realme P4 Power have NFC?", ["R5"]),
+    ],
+)
+def test_names_that_contain_memory_sizes(text, ids):
+    result = interpret(text, REAL_STYLE)
+    assert (result.intent, result.product_ids) == ("product_question", ids)
+    assert not result.set_constraints
+
+
+def test_a_different_model_is_not_taken_for_the_one_in_the_catalogue():
+    assert not interpret("does the Motorola Edge 60 Pro have NFC?", REAL_STYLE).product_ids
+    assert not interpret("does the realme P4 Pro have NFC?", REAL_STYLE).product_ids
+
+
 def test_questions_and_comparisons():
     result = read("compare aster pro 5g and tero series 48")
     assert (result.intent, result.product_ids) == ("compare", ["P3", "P4"])
