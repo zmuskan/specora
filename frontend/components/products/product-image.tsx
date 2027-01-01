@@ -3,7 +3,7 @@
 import Image from "next/image";
 import { useState } from "react";
 
-import { deviceFor, type View } from "@/lib/devices";
+import { DEVICE_SIZE, devicePicture, type View } from "@/lib/devices";
 
 type Props = {
   product: { id: string; title: string; image_url?: string | null };
@@ -18,6 +18,7 @@ type Props = {
 /** The product's own picture when the catalogue has one. Otherwise an illustration, named as one. */
 export function ProductImage({ product, view = "back", sizes, decorative = false, eager = false, className = "" }: Props) {
   const [failed, setFailed] = useState(false);
+  const [missing, setMissing] = useState(false);
   const loading = eager ? "eager" : "lazy";
   if (product.image_url && !failed) {
     return (
@@ -27,9 +28,11 @@ export function ProductImage({ product, view = "back", sizes, decorative = false
       />
     );
   }
+  // The stage keeps its size and colour, so a picture that will not load leaves no broken icon.
+  if (missing) return <span className={`flex size-full items-center justify-center p-2 text-center text-caption text-charcoal ${decorative ? "sr-only" : ""}`}>No picture of {product.title}</span>;
   return (
     <Image
-      src={deviceFor(product.id)[view]} sizes={sizes} loading={loading} fetchPriority={eager ? "high" : undefined}
+      src={devicePicture(product, view)} {...DEVICE_SIZE} sizes={sizes} loading={loading} fetchPriority={eager ? "high" : undefined} onError={() => setMissing(true)}
       alt={decorative ? "" : `Illustration of a phone, not a photograph of ${product.title}`}
       className={`size-full ${view === "detail" ? "object-cover object-top" : "object-contain"} ${className}`}
     />

@@ -15,7 +15,7 @@ export function Gallery({ product }: { product: { id: string; title: string; ima
   const [view, setView] = useState<View>("back");
   return (
     <div>
-      <div className="aspect-square overflow-hidden bg-paper sm:aspect-[5/4] lg:aspect-[1/1.02]">
+      <div className="fit fit-shown aspect-square overflow-hidden [--fit-arm:1.25rem] [--fit-rest:1.25rem] bg-paper sm:aspect-[5/4] lg:aspect-[1/1.02]">
         <div key={view} className="drop-in size-full"><ProductImage product={product} view={view} sizes="(min-width: 64rem) 55vw, 100vw" eager /></div>
       </div>
       {!product.image_url && (

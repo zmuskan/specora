@@ -1,51 +1,38 @@
 /**
- * Illustrations for phones with no photograph. They are original renders of an unbranded phone
- * (see assets/source/render_devices.py), so they say nothing about a listed phone's design.
+ * Illustrations for phones with no photograph. They are original renders of six unbranded bodies
+ * (see assets/source/render_devices.py). The body follows the model line, so a "Pro" looks like
+ * the other "Pro" phones, but it says nothing about how the listed phone really looks.
  */
-import type { StaticImageData } from "next/image";
-
-import forestBack from "@/assets/devices/forest-back.webp";
-import forestDetail from "@/assets/devices/forest-detail.webp";
-import forestEdge from "@/assets/devices/forest-edge.webp";
-import forestFront from "@/assets/devices/forest-front.webp";
-import graphiteBack from "@/assets/devices/graphite-back.webp";
-import graphiteDetail from "@/assets/devices/graphite-detail.webp";
-import graphiteEdge from "@/assets/devices/graphite-edge.webp";
-import graphiteFront from "@/assets/devices/graphite-front.webp";
-import mistBack from "@/assets/devices/mist-back.webp";
-import mistDetail from "@/assets/devices/mist-detail.webp";
-import mistEdge from "@/assets/devices/mist-edge.webp";
-import mistFront from "@/assets/devices/mist-front.webp";
-import oliveBack from "@/assets/devices/olive-back.webp";
-import oliveDetail from "@/assets/devices/olive-detail.webp";
-import oliveEdge from "@/assets/devices/olive-edge.webp";
-import oliveFront from "@/assets/devices/olive-front.webp";
-import porcelainBack from "@/assets/devices/porcelain-back.webp";
-import porcelainDetail from "@/assets/devices/porcelain-detail.webp";
-import porcelainEdge from "@/assets/devices/porcelain-edge.webp";
-import porcelainFront from "@/assets/devices/porcelain-front.webp";
-import sandBack from "@/assets/devices/sand-back.webp";
-import sandDetail from "@/assets/devices/sand-detail.webp";
-import sandEdge from "@/assets/devices/sand-edge.webp";
-import sandFront from "@/assets/devices/sand-front.webp";
-
 export type View = "back" | "front" | "edge" | "detail";
-type Device = Record<View, StaticImageData>;
 
-// In this order, phones listed next to each other get clearly different finishes.
-const DEVICES: Device[] = [
-  { back: forestBack, front: forestFront, edge: forestEdge, detail: forestDetail },
-  { back: porcelainBack, front: porcelainFront, edge: porcelainEdge, detail: porcelainDetail },
-  { back: graphiteBack, front: graphiteFront, edge: graphiteEdge, detail: graphiteDetail },
-  { back: sandBack, front: sandFront, edge: sandEdge, detail: sandDetail },
-  { back: mistBack, front: mistFront, edge: mistEdge, detail: mistDetail },
-  { back: oliveBack, front: oliveFront, edge: oliveEdge, detail: oliveDetail },
-];
+/** Every picture in public/devices has this size. */
+export const DEVICE_SIZE = { width: 880, height: 1100 };
 
-/** The same phone gets the same finish everywhere. */
-export function deviceFor(id: string): Device {
+/** The same lists as BODIES in render_devices.py. A test checks that each file exists. */
+export const BODIES: Record<string, [string, string, string]> = {
+  lite: ["mist", "clay", "olive"],
+  one: ["sand", "forest", "porcelain"],
+  pro: ["graphite", "forest", "porcelain"],
+  max: ["graphite", "sand", "mist"],
+  trail: ["olive", "graphite", "clay"],
+  air: ["porcelain", "sand", "mist"],
+};
+const KINDS = Object.keys(BODIES);
+
+/** FNV-1a. The shift is the one that spreads the known brands most evenly over three finishes. */
+function pick(text: string, choices: number): number {
   let mixed = 2166136261;
-  for (const letter of id) mixed = Math.imul(mixed ^ letter.codePointAt(0)!, 16777619) >>> 0;
-  // The low digits of this hash follow the last letters of the id too closely, so use higher ones.
-  return DEVICES[(mixed >>> 11) % DEVICES.length]!;
+  for (const letter of text) mixed = Math.imul(mixed ^ letter.codePointAt(0)!, 16777619) >>> 0;
+  return (mixed >>> 21) % choices;
+}
+
+/**
+ * The picture for a phone. The same phone gets the same body and finish everywhere. Brands and
+ * the 4G and 5G versions step through the finishes, so phones listed together tend to differ.
+ */
+export function devicePicture({ title }: { title: string }, view: View): string {
+  const words = title.toLowerCase().split(/\s+/);
+  const kind = KINDS.find((name) => words.includes(name)) ?? KINDS[pick(title, KINDS.length)]!;
+  const step = pick(words[0] ?? "", 3) + KINDS.indexOf(kind) + (words.includes("5g") ? 1 : 0);
+  return `/devices/${kind}-${BODIES[kind]![step % 3]}-${view}.webp`;
 }

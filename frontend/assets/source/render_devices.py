@@ -1,7 +1,7 @@
 """Render Specora's illustrative phones with Blender.
 
-The phone is an original, unbranded design. It shows no real product, and every picture of it on
-the site is labelled as an illustration.
+Six original, unbranded bodies, each in three finishes. They show no real product, and every
+picture of them on the site is labelled as an illustration.
 
     pip install bpy pillow numpy
     python render_devices.py OUT_DIR [--draft] [name ...]
@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import math
 import sys
+from dataclasses import dataclass
 from pathlib import Path
 
 import bpy
@@ -18,7 +19,6 @@ import numpy as np
 from mathutils import Vector
 from PIL import Image
 
-W, H, D, R = 7.3, 15.6, 0.82, 1.05  # centimetres
 DRAFT = "--draft" in sys.argv
 ARGS = [a for a in sys.argv[1:] if not a.startswith("--")]
 OUT = Path(ARGS[0])
@@ -32,6 +32,28 @@ FINISHES = {
     "sand": ("#c9b79c", "#b8a589", "#eadcc3", "#a08560"),
     "mist": ("#a9b2b5", "#97a1a5", "#dfe4e3", "#77868c"),
     "olive": ("#85866f", "#77785f", "#d6d6bf", "#55563f"),
+    "clay": ("#a77a66", "#94705f", "#ecd3c4", "#7d5343"),
+}
+
+
+@dataclass(frozen=True)
+class Body:
+    """Size in centimetres, and the finishes it comes in."""
+
+    width: float
+    height: float
+    depth: float
+    radius: float
+    finishes: tuple[str, str, str]
+
+
+BODIES = {
+    "lite": Body(7.3, 15.7, 0.82, 1.0, ("mist", "clay", "olive")),
+    "one": Body(7.3, 15.6, 0.82, 1.05, ("sand", "forest", "porcelain")),
+    "pro": Body(7.4, 15.8, 0.86, 1.15, ("graphite", "forest", "porcelain")),
+    "max": Body(7.8, 16.5, 0.86, 0.8, ("graphite", "sand", "mist")),
+    "trail": Body(7.9, 16.3, 1.2, 1.5, ("olive", "graphite", "clay")),
+    "air": Body(7.0, 15.1, 0.58, 1.5, ("porcelain", "sand", "mist")),
 }
 
 
@@ -98,12 +120,14 @@ def disc(radius, depth, mat, parent, location, bevel=0.03):
     return thing
 
 
-def wallpaper(name: str, light: str, dark: str) -> Path:
+def wallpaper(name: str, light: str, dark: str, seed: int) -> Path:
     """Two calm folds of tone, like paper in side light."""
     width, height = 540, 1160
     y, x = np.mgrid[0:height, 0:width]
     u, v = x / width, y / height
-    ridge = 0.56 + 0.16 * np.sin(u * 2.3 + 0.5) - 0.30 * u
+    if seed % 2:
+        u = 1 - u
+    ridge = 0.50 + 0.03 * seed + 0.16 * np.sin(u * (1.7 + 0.3 * seed) + 0.5) - 0.30 * u
     second = ridge + 0.20 + 0.10 * u
     tone = 0.30 + 0.25 * v
     below = np.clip((v - ridge) / 0.34, 0, 1)
@@ -117,18 +141,22 @@ def wallpaper(name: str, light: str, dark: str) -> Path:
     return path
 
 
-def phone(finish: str) -> bpy.types.Object:
+def phone(finish: str, kind: str = "one") -> bpy.types.Object:
+    body = BODIES[kind]
+    W, H, D, R = body.width, body.height, body.depth, body.radius
     back, edge, light, dark = FINISHES[finish]
-    root = bpy.data.objects.new(f"phone-{finish}", None)
+    root = bpy.data.objects.new(f"phone-{kind}-{finish}", None)
     bpy.context.collection.objects.link(root)
-    metal = material("frame", edge, Metallic=0.9, Roughness=0.3)
+    metal = material("frame", edge, Metallic=0.9, Roughness=0.5 if kind == "trail" else 0.3)
     glass = material("back", back, Roughness=0.42, Coat_Weight=0.35, Coat_Roughness=0.18)
+    gloss = material("plateau", back, Roughness=0.2, Coat_Weight=0.7, Coat_Roughness=0.06)
     black = material("glass", "#0b0c0b", Roughness=0.08, Coat_Weight=0.5, Coat_Roughness=0.03)
     ring = material("ring", edge, Metallic=1.0, Roughness=0.2)
-    lens = material("lens", "#07090c", Roughness=0.03, Coat_Weight=1.0, Coat_Roughness=0.0)
-    flash = material("flash", "#efe6d2", Roughness=0.35)
+    optic = material("lens", "#07090c", Roughness=0.03, Coat_Weight=1.0, Coat_Roughness=0.0)
+    lamp = material("flash", "#efe6d2", Roughness=0.35)
 
-    slab("body", W, H, R, D, 0.26, metal, root)
+    soft = min(0.26, D * 0.34)
+    slab("body", W, H, R, D, soft, metal, root)
     slab("back", W - 0.3, H - 0.3, R - 0.15, 0.12, 0.05, glass, root, (0, D / 2 - 0.035, 0))
     slab("front", W - 0.22, H - 0.22, R - 0.11, 0.12, 0.05, black, root, (0, -D / 2 + 0.035, 0))
 
@@ -137,38 +165,83 @@ def phone(finish: str) -> bpy.types.Object:
     nodes, links = screen.node_tree.nodes, screen.node_tree.links
     shader = nodes["Principled BSDF"]
     picture = nodes.new("ShaderNodeTexImage")
-    picture.image = bpy.data.images.load(str(wallpaper(finish, light, dark)))
+    paper = wallpaper(f"{kind}-{finish}", light, dark, list(BODIES).index(kind))
+    picture.image = bpy.data.images.load(str(paper))
     picture.extension = "EXTEND"
     where = nodes.new("ShaderNodeTexCoord")
     scale = nodes.new("ShaderNodeMapping")
-    width, height = W - 0.62, H - 0.62
+    border = {"lite": 0.78, "trail": 1.0}.get(kind, 0.62)
+    width, height = W - border, H - border
     scale.inputs["Scale"].default_value = (1 / width, 1 / height, 1)
     scale.inputs["Location"].default_value = (0.5, 0.5, 0)
     links.new(where.outputs["Object"], scale.inputs["Vector"])
     links.new(scale.outputs["Vector"], picture.inputs["Vector"])
     links.new(picture.outputs["Color"], shader.inputs["Emission Color"])
     shader.inputs["Emission Strength"].default_value = 0.72
-    slab("screen", width, height, R - 0.34, 0.012, 0.003, screen, root, (0, -D / 2 - 0.028, 0))
-    disc(0.17, 0.02, black, root, (0, -D / 2 - 0.034, H / 2 - 0.82), 0.004)
+    slab("screen", width, height, R - border / 2 - 0.03, 0.012, 0.003, screen, root, (0, -D / 2 - 0.028, 0))
+    eye = W / 2 - 1.15 if kind == "max" else 0
+    disc(0.17, 0.02, black, root, (-eye, -D / 2 - 0.034, H / 2 - 0.5 - border / 2), 0.004)
 
-    # Seen from behind, the lenses sit at the upper left. They stand straight on the glass.
-    face = D / 2 + 0.02
-    for z in (H / 2 - 1.75, H / 2 - 3.95):
-        disc(0.92, 0.20, ring, root, (W / 2 - 1.7, face + 0.08, z), 0.05)
-        disc(0.80, 0.20, black, root, (W / 2 - 1.7, face + 0.095, z), 0.02)
-        disc(0.46, 0.20, ring, root, (W / 2 - 1.7, face + 0.10, z), 0.02)
-        disc(0.42, 0.20, black, root, (W / 2 - 1.7, face + 0.103, z), 0.02)
-        bpy.ops.mesh.primitive_uv_sphere_add(segments=64, ring_count=32, radius=0.34)
+    face, top = D / 2 + 0.02, H / 2
+
+    def lens(x: float, down: float, size: float = 0.92, lift: float = 0.0) -> None:
+        """Seen from behind, +x is on the left. The parts stand straight on the glass."""
+        k, z, y = size / 0.92, top - down, face + lift
+        disc(0.92 * k, 0.20, ring, root, (x, y + 0.08, z), 0.05)
+        disc(0.80 * k, 0.20, black, root, (x, y + 0.095, z), 0.02)
+        disc(0.46 * k, 0.20, ring, root, (x, y + 0.10, z), 0.02)
+        disc(0.42 * k, 0.20, black, root, (x, y + 0.103, z), 0.02)
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=64, ring_count=32, radius=0.34 * k)
         dome = bpy.context.object
         dome.scale = (1, 0.28, 1)
-        dome.location, dome.parent = (W / 2 - 1.7, face + 0.17, z), root
-        dome.data.materials.append(lens)
+        dome.location, dome.parent = (x, y + 0.17, z), root
+        dome.data.materials.append(optic)
         for polygon in dome.data.polygons:
             polygon.use_smooth = True
-    disc(0.20, 0.06, flash, root, (W / 2 - 3.35, face + 0.01, H / 2 - 1.75), 0.01)
+
+    def light_at(x: float, down: float, lift: float = 0.0) -> None:
+        disc(0.20, 0.06, lamp, root, (x, face + lift + 0.01, top - down), 0.01)
+
+    left = W / 2
+    if kind == "lite":
+        lens(left - 1.75, 1.85, 1.05)
+        lens(left - 1.75, 3.85, 0.55)
+        light_at(left - 3.3, 1.85)
+    elif kind == "one":
+        lens(left - 1.7, 1.75)
+        lens(left - 1.7, 3.95)
+        light_at(left - 3.35, 1.75)
+    elif kind == "pro":
+        slab("plateau", 4.5, 4.5, 1.25, 0.26, 0.1, gloss, root, (left - 2.6, face + 0.06, top - 2.6))
+        lens(left - 1.6, 1.6, 0.88, 0.15)
+        lens(left - 1.6, 3.6, 0.88, 0.15)
+        lens(left - 3.6, 2.6, 0.88, 0.15)
+        light_at(left - 3.75, 1.2, 0.18)
+    elif kind == "max":
+        slab("bar", W - 0.32, 2.5, 0.35, 0.30, 0.1, black, root, (0, face + 0.06, top - 2.5))
+        lens(2.35, 2.5, 0.92, 0.17)
+        lens(0.2, 2.5, 0.92, 0.17)
+        lens(-1.6, 2.5, 0.55, 0.17)
+        light_at(-2.85, 2.5, 0.2)
+    elif kind == "trail":
+        disc(2.55, 0.34, metal, root, (0, face + 0.06, top - 3.5), 0.1)
+        disc(2.30, 0.34, black, root, (0, face + 0.09, top - 3.5), 0.05)
+        lens(0.95, 2.95, 0.78, 0.22)
+        lens(-0.95, 2.95, 0.78, 0.22)
+        lens(0, 4.6, 0.78, 0.22)
+        light_at(1.25, 4.45, 0.25)
+        # Grip lines across the lower half.
+        for step in range(7):
+            slab("grip", W - 1.9, 0.16, 0.079, 0.14, 0.04, metal, root, (0, face + 0.02, -H / 2 + 1.7 + step * 0.62))
+    else:
+        slab("pill", 4.3, 1.9, 0.94, 0.26, 0.1, gloss, root, (left - 2.75, face + 0.06, top - 1.6))
+        lens(left - 1.6, 1.6, 0.7, 0.15)
+        lens(left - 3.25, 1.6, 0.7, 0.15)
+        light_at(left - 4.4, 1.6, 0.18)
 
     for z, length in ((2.9, 2.4), (-0.1, 1.2)):
-        slab("button", 0.30, length, 0.149, 0.16, 0.05, metal, root, (W / 2 + 0.02, 0, z)).rotation_euler = (
+        wide = min(0.30, D * 0.42)
+        slab("button", wide, length, wide / 2 - 0.001, 0.16, 0.05, metal, root, (W / 2 + 0.02, 0, z)).rotation_euler = (
             math.radians(90), 0, math.radians(90))
     return root
 
@@ -201,7 +274,7 @@ def start(world: str, strength: float, transparent: bool) -> bpy.types.Scene:
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = bpy.context.scene
     scene.render.engine = "CYCLES"
-    scene.cycles.samples = 24 if DRAFT else 40
+    scene.cycles.samples = 24 if DRAFT else 28
     scene.cycles.use_adaptive_sampling = True
     scene.cycles.use_denoising = True
     scene.cycles.max_bounces = 6
@@ -235,11 +308,12 @@ def save(scene, name: str, width: int, height: int) -> None:
     print("saved", name, flush=True)
 
 
-def product(finish: str, view: str) -> None:
+def product(kind: str, finish: str, view: str) -> None:
     """One phone on an invisible floor. Every view shares the same light, lens and framing."""
     scene = start("#f4efe6", 0.55, True)
-    device = phone(finish)
-    device.location = (0, 0, H / 2)
+    body = BODIES[kind]
+    device = phone(finish, kind)
+    device.location = (0, 0, body.height / 2)
     turn = {"back": 180 + 24, "front": -24, "edge": 96, "detail": 180 + 16}[view]
     device.rotation_euler = (0, 0, math.radians(turn))
     bpy.ops.mesh.primitive_plane_add(size=200)
@@ -248,10 +322,14 @@ def product(finish: str, view: str) -> None:
     area((18, -6, 12), (0, 0, 8), 4, 900, "#eef2f4", 20)
     area((3, 14, 20), (0, 0, 9), 8, 1100)
     if view == "detail":
-        camera((-3.5, -24, 15.5), (-1.0, 0, 11.7), 95)
+        rise = body.height - 15.6
+        if kind in ("max", "trail"):
+            camera((-3.0, -29, 15.5 + rise), (-0.2, 0, 11.4 + rise), 95)
+        else:
+            camera((-3.5, -24, 15.5 + rise), (-1.0, 0, 11.7 + rise), 95)
     else:
-        camera((0, -62, 11.5), (0, 0, 7.45), 112)
-    save(scene, f"{finish}-{view}", 960, 1200)
+        camera((0, -62, 11.5), (0, 0, 7.75), 108)
+    save(scene, f"{kind}-{finish}-{view}", 880, 1100)
 
 
 def hero() -> None:
@@ -262,12 +340,12 @@ def hero() -> None:
     block((120, 1, 90), (0, 15, 40), wall)
     block((11.5, 8.5, 4.6), (4.4, 2.2, 2.3), stone, 0.05, -14)
     block((17, 6.5, 1.5), (-1.5, -2.6, 0.75), stone, 0.05, 5)
-    tall = phone("forest")
+    tall = phone("forest", "pro")
     tall.rotation_euler = (math.radians(-7), 0, math.radians(180 + 20))
-    tall.location = (4.6, 1.3, 4.6 + H / 2 - 0.05)
-    near = phone("porcelain")
+    tall.location = (4.6, 1.3, 4.6 + BODIES["pro"].height / 2 - 0.05)
+    near = phone("porcelain", "air")
     near.rotation_euler = (math.radians(-9), 0, math.radians(-22))
-    near.location = (-3.0, -2.5, 1.5 + H / 2 - 0.1)
+    near.location = (-3.0, -2.5, 1.5 + BODIES["air"].height / 2 - 0.1)
     # Low window light from the left, with two bars so it falls in panes.
     sun = bpy.data.lights.new("sun", "SUN")
     sun.energy, sun.angle, sun.color = 2.3, math.radians(2.2), linear("#fff3e4")[:3]
@@ -290,9 +368,9 @@ def studio() -> None:
     scene = start("#20231f", 0.5, False)
     back = material("backdrop", "#22251f", Roughness=0.9)
     block((200, 1, 120), (0, 26, 20), back)
-    device = phone("graphite")
+    device = phone("graphite", "pro")
     device.rotation_euler = (0, math.radians(-16), math.radians(180 + 34))
-    device.location = (0, 0, H / 2)
+    device.location = (0, 0, BODIES["pro"].height / 2)
     area((-20, 6, 16), (0, 0, 11), 3, 4200, "#fff0da", 22)
     area((12, -20, 26), (0, 0, 12), 9, 5200, "#eef2ec")
     area((-16, 12, 30), (4, 26, 14), 12, 5200, "#f3eee2")
@@ -306,10 +384,10 @@ def trio() -> None:
     paper = material("paper", "#e6e3da", Roughness=0.95)
     block((200, 120, 1), (0, 30, -0.5), paper)
     block((200, 1, 90), (0, 22, 40), paper)
-    for index, finish in enumerate(("sand", "graphite", "mist")):
-        device = phone(finish)
+    for index, (kind, finish) in enumerate((("one", "sand"), ("max", "graphite"), ("lite", "mist"))):
+        device = phone(finish, kind)
         device.rotation_euler = (0, 0, math.radians(180 + 30))
-        device.location = ((index - 1) * 9.4, index * 0.0, H / 2)
+        device.location = ((index - 1) * 9.4, 0, BODIES[kind].height / 2)
     area((-22, -18, 26), (0, 0, 8), 16, 7600, "#fff8ee")
     area((26, -8, 12), (0, 0, 8), 4, 1100, "#eef2f3", 20)
     camera((0, -74, 12), (0, 0, 8.3), 84)
@@ -317,9 +395,10 @@ def trio() -> None:
 
 
 JOBS = {"hero": hero, "studio": studio, "trio": trio}
-for shade in FINISHES:
-    for angle in ("back", "front", "edge", "detail"):
-        JOBS[f"{shade}-{angle}"] = lambda s=shade, a=angle: product(s, a)
+for shape, details in BODIES.items():
+    for shade in details.finishes:
+        for angle in ("back", "front", "edge", "detail"):
+            JOBS[f"{shape}-{shade}-{angle}"] = lambda k=shape, f=shade, a=angle: product(k, f, a)
 
 OUT.mkdir(parents=True, exist_ok=True)
 for job, run in JOBS.items():
