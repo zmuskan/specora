@@ -7,16 +7,16 @@ import random
 import pytest
 from sqlalchemy import select
 
+from app.evaluation.constraints import meets_attributes, random_attributes
 from app.models import Product
 from app.schemas.state import Constraints, ShoppingState
-from app.services.catalogue.fields import BY_KEY
 from app.services.catalogue.kinds import kind_of
 from app.services.catalogue.names import short_names
 from app.services.catalogue.presenter import card
 from app.services.catalogue.sources import DEMO_SOURCE
 from app.services.ingestion.abo import parse
 from app.services.ingestion.abo_attributes import Listing, extract
-from app.services.ingestion.abo_taxonomy import exclusion
+from app.services.ingestion.abo_taxonomy import categorise, exclusion
 from app.services.ingestion.pipeline import build_documents, import_records, remove_source
 from app.services.rag.assistant import respond
 from app.services.rag.validation import problems
@@ -151,53 +151,23 @@ def test_importing_twice_changes_nothing_and_removal_leaves_the_rest(shop, parse
 # Searching them
 
 
-def passes(product: Product, c: Constraints) -> bool:
-    values = product.attributes or {}
-    if c.categories and product.category not in c.categories:
-        return False
-    if c.kinds and product.kind not in c.kinds:
-        return False
-    for key, rule in c.attributes.items():
-        value = values.get(key)
-        if value is None:
-            return False
-        if rule[:2] in (">=", "<="):
-            limit = float(rule[2:])
-            if not (value >= limit if rule[0] == ">" else value <= limit):
-                return False
-        elif rule in ("yes", "no"):
-            if value is not (rule == "yes"):
-                return False
-        elif str(value) not in rule.split("|"):
-            return False
-    return c.max_price is None or (product.price is not None and product.price <= c.max_price)
-
-
-def test_no_requirement_is_broken_in_300_random_searches(shop, settings, parsed):
+def test_no_requirement_is_broken_in_300_random_searches(shop, settings):
     chance = random.Random(7)
+    products = {
+        p.external_product_id: p
+        for p in shop.scalars(select(Product).where(Product.source == SOURCE)).unique()
+    }
+    described = [p for p in products.values() if p.attributes]
     found = 0
     for _ in range(300):
-        row = chance.choice([r for r in parsed.rows if r["attributes"]])
-        rules = {}
-        for key, value in chance.sample(
-            sorted(row["attributes"].items()), k=min(2, len(row["attributes"]))
-        ):
-            if not BY_KEY[key].filter:
-                continue
-            if isinstance(value, bool):
-                rules[key] = "yes" if value else "no"
-            elif isinstance(value, int | float):
-                rules[key] = f"{chance.choice(['<=', '>='])}{value}"
-            elif key in ("colour", "material", "fit"):
-                rules[key] = value
-        wanted = Constraints(categories=[row["category"]], attributes=rules)
+        example = chance.choice(described)
+        rules = random_attributes(chance, example)
+        wanted = Constraints(categories=[example.category], attributes=rules)
         result, _ = search(shop, settings, ShoppingState(constraints=wanted), 1, 48)
         for item in result.items:
-            product = shop.scalar(
-                select(Product).where(Product.external_product_id == item.product.id)
-            )
-            assert passes(product, wanted), (item.product.title, rules)
-            found += 1
+            assert meets_attributes(products[item.product.id], wanted), (item.product.title, rules)
+        assert result.total == sum(meets_attributes(p, wanted) for p in products.values())
+        found += result.total
     assert found > 1000
 
 
@@ -282,3 +252,34 @@ def test_a_card_leads_with_what_was_asked(shop):
         .limit(1)
     )
     assert card(product, ("weight_kg",)).highlights[0].key == "weight_kg"
+
+
+@pytest.mark.parametrize(
+    "product_type, title, category",
+    [
+        ("KITCHEN", "Amazon Basics Baking Sheet and Silicone Mat Set", "cookware"),
+        ("FLAT_SHEET", "Amazon Basics 3-Piece Baking Sheet Set", "cookware"),
+        ("OFFICE_PRODUCTS", "Amazon Basics Composition Notebook, 100 Sheet", "office"),
+        ("HOME", "Pinzon 160-Gram Flannel King Sheet Set", "bedding-bath"),
+        ("FURNITURE_COVER", 'Stone & Beam Dawn Slipcover Sofa Couch, 79"W', "seating"),
+        ("FURNITURE_COVER", "Amazon Basics Sofa Slipcover, Stretch Sofa Cover", "bedding-bath"),
+        ("TOOLS", 'Amazon Basics 3" Flex Nylon Handle Putty Knife', "home-improvement"),
+        ("KITCHEN_KNIFE", "Solimo Chef Knife", "cookware"),
+    ],
+)
+def test_a_product_goes_to_the_department_its_title_names(product_type, title, category):
+    assert categorise(product_type, title) == category
+
+
+def test_a_question_about_a_shown_product_is_not_answered_with_the_general_guide(shop, settings):
+    product = next(
+        p
+        for p in shop.scalars(select(Product).where(Product.category == "bedding-bath"))
+        if p.attributes.get("thread_count")
+    )
+    state = ShoppingState(last_results=[product.external_product_id])
+    reply = respond(shop, settings, "what is the thread count of the first one?", state)
+    assert str(int(product.attributes["thread_count"])) in reply.answer.text
+    assert any(e.product_id == product.external_product_id for e in reply.evidence.items)
+    guide = respond(shop, settings, "what does thread count mean?", state)
+    assert all(e.product_id is None for e in guide.evidence.items)

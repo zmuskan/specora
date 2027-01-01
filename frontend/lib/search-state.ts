@@ -12,6 +12,7 @@ export const EMPTY_STATE: ShoppingState = {
   preferences: [],
   sort_by: "recommended",
   search_text: "",
+  kind_words: "",
   last_results: [],
 };
 
@@ -34,6 +35,7 @@ export function stateToParams(state: ShoppingState): URLSearchParams {
     else if (value !== null && value !== undefined) params.set(key, String(value));
   }
   state.preferences.forEach((item) => params.append("preferences", item));
+  if (state.kind_words && state.constraints.kinds.length > 0) params.set("kind_words", state.kind_words);
   if (state.sort_by !== "recommended") params.set("sort_by", state.sort_by);
   return params;
 }

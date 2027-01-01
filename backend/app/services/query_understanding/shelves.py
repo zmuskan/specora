@@ -193,6 +193,7 @@ class Wanted:
     """What the message says about the kind of product and its features."""
 
     kinds: list[str] = field(default_factory=list)
+    kind_words: str = ""
     categories: list[str] = field(default_factory=list)
     attributes: dict[str, str] = field(default_factory=dict)
     cleared: list[str] = field(default_factory=list)
@@ -213,6 +214,9 @@ ALSO_CALLED = {
     "cookware-set": r"pots and pans",
     "trash-can": r"(?:kitchen |bathroom )?bins?",
     "headphones": r"airpods|buds|cans",
+    "microwave": r"microwave ovens?|convection microwaves?",
+    "mixer": r"juicer mixer grinders?|mixer grinders?",
+    "console-table": r"tv stands?",
     "coffee-maker": r"(?:filter |drip )?coffee (?:brewers?|pots?)|percolators?|moka pots?",
     "faucet": r"taps?",
     "sofa": r"settees?|love ?seats?",
@@ -220,6 +224,11 @@ ALSO_CALLED = {
     "mattress-protector": r"mattress covers?",
 }
 
+ACCESSORY = re.compile(
+    r"\s+(?:stands?|bags?|holders?|racks?|boxe?s?|filters?|pens?|cases?|covers?|sleeves?|parts?|"
+    r"pads?|straps?|kits?|refills?|liners?|hooks?|cleaners?)\b"
+)
+NOT_STORAGE = re.compile(r"\b(?:tool|lunch|fuse|mail|letter|lock|pill|bread) (?:box(?:es)?|bags?)$")
 PLAIN_WORDS = frozenset(
     """a an the i i'd i'm me my we our you your it is are was be can could would will do does want
     wanted need needs looking look search searching find show give get buy recommend suggest
@@ -246,6 +255,8 @@ def _kinds_in(part: str) -> list[tuple[int, int, str]]:
     if not matches:
         return []
     end, minus_length, key = min(matches, key=lambda m: (-m[0], m[1]))
+    if ACCESSORY.match(part[end:]) or NOT_STORAGE.search(part[:end]):
+        return []  # a "microphone stand" is not a microphone, so the words decide
     return [(end + minus_length, end, key)]
 
 
@@ -271,6 +282,7 @@ def _take_kinds(message: Message, wanted: Wanted) -> None:
             break  # "drone with camera" asks for a drone, which is not a kind this shop knows
         start = stop[1]
     for begin, end in reversed(spans):
+        wanted.kind_words = " ".join([message.text[begin:end], wanted.kind_words]).strip()[:80]
         message.text = f"{message.text[:begin]} ; {message.text[end:]}"
     wanted.kinds = list(dict.fromkeys(wanted.kinds))
 

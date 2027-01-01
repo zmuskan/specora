@@ -74,8 +74,8 @@
   top: 15cqw;
 }
 .type span + span {
-  left: 26cqw;
-  top: 36cqw;
+  left: 7cqw;
+  top: 31.5cqw;
   font-style: italic;
 }
 .headline {
@@ -162,15 +162,15 @@
     aspect-ratio: 16 / 9;
   }
   .type {
-    font-size: 15.2cqw;
+    font-size: 13.8cqw;
   }
   .type span {
     left: 4cqw;
-    top: 11cqw;
+    top: 6.4cqw;
   }
   .type span + span {
-    left: 73.5cqw;
-    top: 11cqw;
+    left: 59.5cqw;
+    top: 6.4cqw;
   }
   .copy {
     padding: 1.75rem 2rem 3.5rem;

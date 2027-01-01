@@ -6,6 +6,47 @@ import random
 
 from app.models import Product
 from app.schemas.state import Constraints
+from app.services.catalogue.fields import BY_KEY
+
+
+def meets_attributes(product: Product, c: Constraints) -> bool:
+    """The shelf, the kind and each category requirement, where a missing value never passes."""
+    if c.categories and product.category not in c.categories:
+        return False
+    if c.kinds and product.kind not in c.kinds:
+        return False
+    for key, rule in c.attributes.items():
+        value = (product.attributes or {}).get(key)
+        if value is None:
+            return False
+        if rule.startswith((">=", "<=")):
+            limit = float(rule[2:])
+            if value < limit if rule[0] == ">" else value > limit:
+                return False
+        elif rule in ("yes", "no"):
+            if value is not (rule == "yes"):
+                return False
+        elif str(value) not in rule.split("|"):
+            return False
+    return True
+
+
+def random_attributes(pick: random.Random, product: Product) -> dict[str, str]:
+    """One to three requirements built from a real product's values, so they are never absurd."""
+    usable = [
+        (key, value)
+        for key, value in sorted((product.attributes or {}).items())
+        if BY_KEY[key].filter and BY_KEY[key].filter != "fits"
+    ]
+    rules = {}
+    for key, value in pick.sample(usable, min(len(usable), pick.randint(1, 3))):
+        if isinstance(value, bool):
+            rules[key] = "yes" if value else "no"
+        elif isinstance(value, int | float):
+            rules[key] = f"{pick.choice(('>=', '<='))}{value}"
+        else:
+            rules[key] = value
+    return rules
 
 
 def meets(product: Product, c: Constraints) -> bool:

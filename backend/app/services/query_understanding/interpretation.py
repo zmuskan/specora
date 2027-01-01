@@ -35,6 +35,7 @@ class Interpretation:
     sort_by: str | None = None
     limit: int | None = None
     search_text: str = ""
+    kind_words: str = ""  # how the kind was named: "computer table" for a desk
     product_ids: list[str] = field(default_factory=list)
     fields: list[str] = field(default_factory=list)
     cheaper: bool = False  # lower-priced phones were asked for, not only a lower-price-first order
@@ -112,5 +113,6 @@ def apply(interpretation: Interpretation, state: ShoppingState | None) -> Shoppi
         preferences=list(dict.fromkeys(preferences)),
         sort_by=sort_by,
         search_text=interpretation.search_text or ("" if moved else state.search_text),
+        kind_words=interpretation.kind_words or ("" if moved else state.kind_words),
         last_results=state.last_results,
     )

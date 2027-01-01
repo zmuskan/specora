@@ -153,11 +153,31 @@ COLOUR_WORDS = re.compile(
     re.I,
 )
 
+# A few records carry the wrong source type. These titles leave no doubt, so they win over it.
+_PLAIN: tuple[tuple[str, str], ...] = (
+    ("cookware", r"\b(?:baking|cookie) sheets?\b"),
+    (
+        "seating",
+        r"^(?!.*\bcovers?\b).*\b(?:sofa|couch|loveseat|love seat)\b.*\bslipcover\b|^(?!.*\bcovers?\b).*\bslipcover (?:studio |love seat |chair )?sofa\b",
+    ),
+    ("computer-accessories", r"\bstanding desk converter\b"),
+    ("storage", r"\butility cart\b"),
+    (
+        "home-improvement",
+        r"\b(?:multimeter|clamp meter|drawer slides|lint rollers?|cabinet pull)\b",
+    ),
+    ("headphones", r"^(?:\w+ ){1,3}wireless headphones\b"),
+    ("decor", r"\bartificial (?:\w+ )*(?:flowers?|plants?|trees?)\b"),
+    ("office", r"\blaminators?\b"),
+    ("tables", r"\btv stand\b(?!.*\bmount\b)"),
+)
+PLAIN = tuple((key, re.compile(pattern, re.I)) for key, pattern in _PLAIN)
+
 # Checked in order. The first group settles phrases whose last word would mislead.
 _RULES: tuple[tuple[str, str], ...] = (
     (
         "decor",
-        r"\b(?:wall art|art print|prints? of|print on|canvas (?:print|wall|panels?)|stretched canvas|vintage book art|picture frames?|photo (?:frames?|albums?)|wood frame|wall mirror|watercolou?r)\b",
+        r"\b(?:wall art|art print|prints? of|print on|canvas (?:print|wall|panels?)|stretched canvas|vintage book art|(?:re)prints?|picture frames?|photo (?:glass )?(?:frames?|albums?)|wood frame|wall mirror|watercolou?r (?:art|print|painting|wall))\b",
     ),
     (
         "bedding-bath",
@@ -207,7 +227,7 @@ _RULES: tuple[tuple[str, str], ...] = (
         "rugs",
         r"\b(?:rugs?|runner rug|carpets?|(?:door|bath|entrance|floor|anti-fatigue|comfort) ?mats?|bath ?mats?|doormats?)\b",
     ),
-    ("pets", r"\b(?:pets?|dogs?|cats?|kitten|puppy|aquarium|bird cage|hamster)\b"),
+    ("pets", r"\b(?:pets?|dogs?|cats?|kitten|puppy|aquarium|bird cage|hamster|metal cage)\b"),
     ("home-improvement", r"\b(?:(?:water|air) filters?|filter cartridges?|replacement filters?)\b"),
     (
         "phone-cases",
@@ -220,7 +240,7 @@ _RULES: tuple[tuple[str, str], ...] = (
     ("headphones", r"\b(?:headphones?|earphones?|earbuds?|headsets?)\b"),
     (
         "cameras",
-        r"\b(?:dslr|slr|tripods?|monopods?|camera|gopro|lens(?:es)?|binoculars?|camcorders?)\b",
+        r"\b(?:dslr|slr|tripods?|monopods?|camera|gopro|(?<!clear )lens(?:es)?|binoculars?|camcorders?)\b",
     ),
     (
         "tv-mounts",
@@ -252,7 +272,7 @@ _RULES: tuple[tuple[str, str], ...] = (
     ),
     (
         "bedding-bath",
-        r"\b(?:sheets?(?! (?:protector|pan))|duvets?|comforters?|quilts?|coverlets?|bedspreads?|blankets?|throws?|pillows?|pillow ?cases?|shams?|towels?|washcloths?|curtains?|drapes?|valances?|blinds?|mattress (?:toppers?|pads?|protectors?)|bed ?(?:skirts?|covers?|runners?)|bedding|bath ?robes?|cushions?(?: covers?)?|slip ?covers?|sofa covers?|chair covers?|table ?cloths?|protector|soap dish|bath(?:room)? (?:set|accessories)|tumbler holder)\b(?!.*\b(?:rack|bar|holder|stand)\b)",
+        r"\b(?:(?<!baking )(?<!cookie )(?<!\d )(?<!\d-)sheets?(?! (?:protector|pan))|duvets?|comforters?|quilts?|coverlets?|bedspreads?|blankets?|throws?|pillows?|pillow ?cases?|shams?|towels?|washcloths?|curtains?|drapes?|valances?|blinds?|mattress (?:toppers?|pads?|protectors?)|bed ?(?:skirts?|covers?|runners?)|bedding|bath ?robes?|cushions?(?: covers?)?|slip ?covers?(?! (?:(?:accent|dining) )?(?:sofas?|chairs?|couch|sectional|loveseat|ottoman)\b(?! covers?))|sofa covers?|chair covers?|table ?cloths?|protector|soap dish|bath(?:room)? (?:set|accessories)|tumbler holder)\b(?!.*\b(?:rack|bar|holder|stand)\b)",
     ),
     (
         "decor",
@@ -277,11 +297,11 @@ _RULES: tuple[tuple[str, str], ...] = (
     ),
     (
         "cookware",
-        r"\b(?:pans?|pots?|cookware|saucepans?|stock ?pots?|skillets?|woks?|tawa|kadhai|kadai|frypan|dutch oven|casseroles?|pressure cookers?|bakeware|baking|cake|muffin|roasting|plates?|bowls?|mugs?|cups?|glass(?:es)? (?:set|beer|wine)|tumblers?|wine glasses|dinner(?:ware)?|cutlery|flatware|silverware|forks?|spoons?|kni(?:fe|ves)|peelers?|graters?|whisks?|spatulas?|tongs|utensils?|ladles?|turners?|cutting boards?|chopping boards?|colanders?|strainers?|canisters?|jars?|containers?|lunch ?box(?:es)?|bottles?|flasks?|pitchers?|carafes?|trays?|trivets?|coasters?|placemats?|oven mitts?|can openers?|corkscrews?|measuring|salt|pepper|dish ?(?:rack|drainer)|kitchen|food storage|tea ?pots?|french press|ramekins?)\b",
+        r"\b(?:pans?|pots?|cookware|saucepans?|stock ?pots?|skillets?|woks?|tawa|kadhai|kadai|frypan|dutch oven|casseroles?|pressure cookers?|bakeware|baking|cake|muffin|roasting|plates?|bowls?|mugs?|cups?|glass(?:es)? (?:set|beer|wine)|tumblers?|wine glasses|dinner(?:ware)?|cutlery|flatware|silverware|forks?|spoons?|(?<!tape )(?<!utility )(?<!putty )(?<!pocket )kni(?:fe|ves)|peelers?|graters?|whisks?|spatulas?|tongs|utensils?|ladles?|turners?|cutting boards?|chopping boards?|colanders?|strainers?|canisters?|jars?|containers?|lunch ?box(?:es)?|bottles?|flasks?|pitchers?|carafes?|trays?|trivets?|coasters?|placemats?|oven mitts?|can openers?|corkscrews?|measuring|salt|pepper|dish ?(?:rack|drainer)|kitchen|food storage|tea ?pots?|french press|ramekins?)\b",
     ),
     (
         "fitness",
-        r"\b(?:dumbbells?|kettlebells?|barbells?|yoga|exercise|fitness|workout|weights?|weight(?:ed)?[- ](?:lifting|vest|plate)|resistance|foam rollers?|gym|push-?ups?|pull-?ups?|jump ropes?|skipping ropes?|football|basketball|soccer|volleyball|badminton|tennis|cricket|golf|boxing|ankle|plyo(?:metric)?|agility|pilates|ball|battle rope|trampoline)\b",
+        r"\b(?:dumbbells?|kettlebells?|barbells?|yoga|exercise|fitness|workout|weights?|weight(?:ed)?[- ](?:lifting|vest|plate)|resistance|foam rollers?|gym|push-?ups?|pull-?ups?|jump ropes?|skipping ropes?|football|basketball|soccer|volleyball|badminton|tennis|cricket|golf|boxing|ankle|plyo(?:metric)?|agility|pilates|(?<!band )ball|battle rope|trampoline)\b",
     ),
     (
         "luggage",
@@ -289,11 +309,11 @@ _RULES: tuple[tuple[str, str], ...] = (
     ),
     (
         "office",
-        r"\b(?:shredders?|binders?|folders?|paper|pens?|pencils?|markers?|staplers?|staples|envelopes?|labels?|whiteboards?|dry erase|bulletin|cork ?board|laminat(?:or|ing)|toner|ink|printer|notebooks?|notepads?|calculators?|tape|index|dividers?|clipboards?|scissors|office|file|files|mailers?|document|rubber bands?|paper clips?|hole punch|binding|sheet protectors?|easels?|stamps?)\b",
+        r"\b(?:shredders?|binders?|folders?|paper|pens?|pencils?|markers?|staplers?|staples|envelopes?|labels?|whiteboards?|dry erase|bulletin|cork ?board|laminat(?:or|ing)|toner|(?<!metallic )ink|printer|notebooks?|notepads?|calculators?|tape(?! (?:knife|measure))|index|dividers?|clipboards?|scissors|office|file|files|mailers?|document|rubber bands?|paper clips?|hole punch|binding|sheet protectors?|easels?|stamps?)\b",
     ),
     (
         "home-improvement",
-        r"\b(?:tools?|screwdrivers?|wrench(?:es)?|hammers?|mallets?|pliers|clamps?|chisels?|punch(?:es)?|drills?|drill bits?|saws?|sockets?|hex|ladders?|knobs?|pulls?|handles?|hinges?|latch(?:es)?|bolts?|brackets?|door (?:closer|stop|lever)s?|drawer slides?|faucets?|taps?|shower ?heads?|towel (?:bars?|rings?|racks?|holders?)|toilet paper holders?|robe hooks?|wall plates?|switch|caulk|paint|level|tape measure|tarps?|casters?|felt pads?|cord cover|cable sleeves?|sink|toilet seats?|plunger|mop|broom|brush(?:es)?|bucket|squeegee|duster|hand trucks?|dolly|knee ?pads?|goggles|safety)\b",
+        r"\b(?:tools?|screwdrivers?|wrench(?:es)?|hammers?|mallets?|pliers|clamps?|chisels?|punch(?:es)?|drills?|drill bits?|saws?|sockets?|hex|ladders?|knobs?|pulls?|handles?|hinges?|latch(?:es)?|bolts?|brackets?|door (?:closer|stop|lever)s?|drawer slides?|faucets?|taps?|shower ?heads?|towel (?:bars?|rings?|racks?|holders?)|toilet paper holders?|robe hooks?|wall plates?|switch|caulk|paint|level|tape measure|tarps?|casters?|felt pads?|cord cover|cable sleeves?|sink|toilet seats?|plunger|mop|broom|brush(?:es)?|bucket|squeegee|duster|hand trucks?|dolly|knee ?pads?|goggles?|safety|(?:tape|utility|putty|pocket) kni(?:fe|ves))\b",
     ),
     (
         "toys-baby",
@@ -328,6 +348,9 @@ def exclusion(product_type: str, title: str, node: str) -> str | None:
 
 def categorise(product_type: str, title: str) -> str | None:
     """The category, or None when a broad type's title does not say what the product is."""
+    for key, rule in PLAIN:
+        if rule.search(title):
+            return key
     if product_type in PRECISE:
         return PRECISE[product_type]
     # What a thing is comes before "for", "with" and "compatible".

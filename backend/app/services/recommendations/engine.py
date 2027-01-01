@@ -32,7 +32,7 @@ from app.services.rag.evidence import EvidenceSet, document_ids
 from app.services.rag.generation import compose
 from app.services.ranking.preferences import BATTERY, WEIGHT, preference_scores
 from app.services.retrieval.fusion import Candidate
-from app.services.retrieval.lexical import tokenize
+from app.services.retrieval.lexical import title_coverage, tokenize
 from app.services.retrieval.service import CatalogueIndex, RetrievalResult, get_index, retrieve
 
 # When a request has both words and preferences, how much the words count.
@@ -89,17 +89,20 @@ def rank(
     state: ShoppingState,
     retrieval: RetrievalResult | None,
     browse: Mapping[int, int] | None = None,
+    named: Mapping[int, float] | None = None,
 ) -> list[Ranked]:
     """Same order as the prototype when there is no search text: preference, then lower price.
 
     One difference: products listed as out of stock come after the rest, so the first
     recommendation is one a shopper could choose. `browse` settles ties for products that have
-    neither a score nor a price.
+    neither a score nor a price. `named` is how much of the shopper's own name for the kind is in
+    each title, so "computer table" puts computer tables before other desks.
     """
     candidates = {c.key: c for c in retrieval.candidates} if retrieval else {}
     preferences = preference_scores(products, state.preferences)
     top_preference = max(preferences, default=0.0)
     place = browse or {}
+    named = named or {}
     ranked = []
     for product, preference in zip(products, preferences, strict=True):
         candidate = candidates.get(product.id)
@@ -135,6 +138,7 @@ def rank(
         key=lambda r: (
             r.product.availability == "out_of_stock",
             -r.score,
+            -named.get(r.product.id, 0.0),
             _price(r.product),
             place.get(r.product.id, 0),
             r.product.id,
@@ -173,7 +177,12 @@ def select(db: Session, settings: Settings, state: ShoppingState) -> Selection:
         products = [index.facts[i] for i in eligible if i in matched]
     else:
         products = [index.facts[i] for i in eligible if i in index.facts]
-    ranked = rank(products, state, retrieval if retrieval.candidates else None, index.browse)
+    named = (
+        {p.id: title_coverage(state.kind_words, index.title_words[p.id]) for p in products}
+        if state.kind_words and not retrieval.candidates
+        else None
+    )
+    ranked = rank(products, state, retrieval if retrieval.candidates else None, index.browse, named)
     log(
         "search",
         eligible=len(eligible),

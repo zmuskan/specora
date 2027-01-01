@@ -30,37 +30,34 @@ SYNONYMS = {
     "games": "game",
     "cameras": "camera",
     "pluse": "plus",
-    "speakers": "speaker",
     "earbuds": "earbud",
     "waterproof": "water",
     "headphone": "headphones",
     "earphone": "earphones",
-    "chairs": "chair",
     "sofas": "sofa",
     "couch": "sofa",
     "couches": "sofa",
-    "tables": "table",
-    "desks": "desk",
-    "lamps": "lamp",
-    "lights": "light",
-    "rugs": "rug",
-    "beds": "bed",
     "shelves": "shelf",
-    "cables": "cable",
-    "chargers": "charger",
-    "cases": "case",
-    "covers": "cover",
     "grey": "gray",
     "colour": "color",
     "wooden": "wood",
 }
 
 
+def singular(word: str) -> str:
+    """ "lamps" and "lamp" are one word. Both sides are folded alike, so odd results do no harm."""
+    if len(word) > 4 and word.endswith(("ches", "shes", "sses", "xes")):
+        return word[:-2]
+    if len(word) > 3 and word.endswith("s") and not word.endswith(("ss", "us", "is")):
+        return word[:-1]
+    return word
+
+
 def tokenize(text: str) -> list[str]:
     """Words and digits. "8GB" and "8 GB" give the same tokens, and so do "S 10" and "S10"."""
     text = text.lower()
     text = re.sub(r"(\d)\s*(gb|tb|mah|mp|hz)\b", r"\1 \2", text)
-    return [SYNONYMS.get(t, t) for t in TOKEN.findall(text) if t not in STOPWORDS]
+    return [singular(SYNONYMS.get(t, t)) for t in TOKEN.findall(text) if t not in STOPWORDS]
 
 
 class BM25Index:

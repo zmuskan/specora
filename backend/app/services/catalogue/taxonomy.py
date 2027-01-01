@@ -322,7 +322,7 @@ CATEGORIES: tuple[CategoryDef, ...] = (
         "luggage and bags",
         "More",
         ("capacity_l", "height_cm", "width_cm", "depth_cm", "weight_kg", "material", "colour"),
-        r"luggage and bags|travel gear|travel bags?|bags?",
+        r"luggage and bags|travel gear|travel bags?|(?<!\w )bags?",
     ),
     CategoryDef(
         "car",

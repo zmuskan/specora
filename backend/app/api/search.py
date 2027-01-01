@@ -44,6 +44,7 @@ class SearchParams(BaseModel):
     page: int = Field(1, ge=1, le=5000)
     page_size: int = Field(12, ge=1, le=48)
     sort_by: SortBy | None = None
+    kind_words: str = Field("", max_length=80)  # how the kind was named, which orders equals
     preferences: list[Preference] = Field(default_factory=list, max_length=6)
     max_price: int | None = Field(None, gt=0, le=10_000_000)
     min_price: int | None = Field(None, gt=0, le=10_000_000)
@@ -163,7 +164,7 @@ def _run(
 def search_get(
     db: Db, settings: Config, tasks: BackgroundTasks, params: Annotated[SearchParams, Query()]
 ) -> SearchResponse:
-    state = ShoppingState(preferences=params.preferences)
+    state = ShoppingState(preferences=params.preferences, kind_words=params.kind_words)
     return _run(
         db,
         settings,

@@ -848,6 +848,11 @@ export interface components {
              * @default
              */
             search_text: string;
+            /**
+             * Kind Words
+             * @default
+             */
+            kind_words: string;
             /** Last Results */
             last_results?: string[];
         };
@@ -1368,6 +1373,7 @@ export interface operations {
                 page?: number;
                 page_size?: number;
                 sort_by?: ("recommended" | "price_low" | "price_high" | "battery_high" | "weight_low" | "display_high" | "capacity_high" | "power_high" | "width_low") | null;
+                kind_words?: string;
                 preferences?: ("battery" | "camera" | "performance" | "display" | "lightweight" | "compact")[];
                 max_price?: number | null;
                 min_price?: number | null;

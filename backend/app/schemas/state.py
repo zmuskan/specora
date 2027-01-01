@@ -118,6 +118,8 @@ class ShoppingState(BaseModel):
     sort_by: SortBy = "recommended"
     # Words left after requirements are taken out. Used for retrieval, never for eligibility.
     search_text: str = Field("", max_length=300)
+    # How the shopper named the kind. It orders equal products and never rules one out.
+    kind_words: str = Field("", max_length=80)
     # Product IDs from the last answer, so "compare the first two" works.
     last_results: list[Annotated[str, Field(max_length=64)]] = Field(
         default_factory=list, max_length=10

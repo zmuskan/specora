@@ -82,7 +82,7 @@ function ShoppieIntroduction() {
   return (
     <section className="on-dark section grid bg-studio text-white lg:grid-cols-2">
       <div className="fit fit-shown relative aspect-[5/4] overflow-hidden [--fit-arm:1.5rem] [--fit-color:rgb(255_255_255/0.45)] [--fit-rest:1.25rem] lg:order-2 lg:[--fit-rest:2rem] lg:aspect-auto lg:min-h-[38rem]">
-        <Image src={studio} alt="" fill sizes="(min-width: 64rem) 50vw, 100vw" className="object-cover object-[60%_30%]" />
+        <Image src={studio} alt="" fill sizes="(min-width: 64rem) 50vw, 100vw" className="object-cover object-[50%_48%]" />
       </div>
       <div className="flex items-center px-5 pb-16 pt-10 sm:px-8 lg:px-12 lg:py-24 2xl:pl-[max(4rem,calc((100vw-90rem)/2+4rem))]">
         <div className="reveal w-full max-w-lg">

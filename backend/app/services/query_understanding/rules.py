@@ -140,6 +140,9 @@ SORTS = (
         r"(?:the )?(?:highest battery capacity|(?:largest|biggest|highest) battery(?: capacity)?|(?:highest|most) mah)",
     ),
     ("weight_low", r"(?:the )?(?:lightest|lowest weight)"),
+    ("width_low", r"(?:the )?narrowest"),
+    ("capacity_high", r"(?:the )?(?:largest|biggest|highest) capacity"),
+    ("power_high", r"(?:the )?(?:most powerful|highest (?:power|wattage))"),
     (
         "display_high",
         r"(?:the )?(?:highest (?:display )?refresh(?: rate)?|smoothest (?:display|screen))",
@@ -520,6 +523,7 @@ def _apply_wanted(message: _Text, wanted: shelves.Wanted) -> None:
     result = message.result
     if wanted.kinds:
         result.set_constraints["kinds"] = wanted.kinds
+        result.kind_words = wanted.kind_words
     elif wanted.categories:
         result.set_constraints["categories"] = wanted.categories
     if wanted.attributes:
@@ -691,7 +695,15 @@ def interpret(
             r"\b(?:mean|means|meaning|what is|what's|whats|what are|explain|how does|how do|why does)\b",
             lowered,
         )
-        if term and about and not re.search(r"\b(?:phones?|under|cheapest)\b", lowered):
+        shown = last_results and re.search(
+            r"\b(?:the (?:first|second|third)(?: one)?|this (?:one|product|phone)|its?)\b", lowered
+        )
+        if (
+            term
+            and about
+            and not shown
+            and not re.search(r"\b(?:phones?|under|cheapest)\b", lowered)
+        ):
             return Interpretation("guide_question", search_text=bare)
         if re.search(r"\bwhy\b", lowered) and last_results:
             return Interpretation("explain", product_ids=list(last_results[:1]))
