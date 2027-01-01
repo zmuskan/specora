@@ -4,11 +4,11 @@ import { describe, expect, it } from "vitest";
 import { along, faded, framesAt, HOME, LAST, moveFile, settle, type Shape, STEPS, tiltFile, TILTS, travelled } from "@/lib/camera-path";
 
 describe("the camera's path", () => {
-  it("goes out to the last stop and back to the whole phone", () => {
+  it("goes out to the last stop and back to the whole chair", () => {
     expect([0, 1, LAST, HOME - 0.5, HOME].map(along)).toEqual([0, 1, 3, 1.5, 0]);
   });
 
-  it("fades the lettering before the phone moves", () => {
+  it("fades the lettering before the chair moves", () => {
     expect(travelled(0.1)).toBe(0);
     expect(faded(0.1)).toBeLessThan(1);
     expect(faded(0.3)).toBe(1);

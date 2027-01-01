@@ -14,7 +14,7 @@ export function MobileMenu(props: ShopLinksData) {
   const { askShoppie, compare } = useShop();
   const [open, setOpen] = useState(false);
   const pages = [
-    { href: "/", label: "Home" }, { href: "/search", label: "All phones" },
+    { href: "/", label: "Home" }, { href: "/search", label: "Everything" },
     { href: compareHref(compare), label: compare.length ? `Compare (${compare.length})` : "Compare" },
   ];
   const close = () => setOpen(false);
@@ -30,7 +30,7 @@ export function MobileMenu(props: ShopLinksData) {
             {pages.map((page) => <li key={page.label}><Link href={page.href} onClick={close} className={large}>{page.label}</Link></li>)}
             <li><button type="button" onClick={() => { close(); askShoppie(); }} className={large}>Ask Shoppie</button></li>
           </ul>
-          <div className="mt-8 grid gap-8"><ShopLinks {...props} onChoose={close} /></div>
+          <div className="mt-8"><ShopLinks {...props} onChoose={close} /></div>
         </nav>
       </Drawer>
     </>

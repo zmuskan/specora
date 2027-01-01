@@ -2,7 +2,7 @@
 
 import { useMemo, useSyncExternalStore } from "react";
 
-export type RecentItem = { id: string; title: string; brand: string; image_url?: string | null };
+export type RecentItem = { id: string; title: string; brand: string; category?: string; image_url?: string | null };
 
 const KEY = "specora-recent";
 const LIMIT = 6;

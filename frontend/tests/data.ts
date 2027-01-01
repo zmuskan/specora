@@ -6,7 +6,7 @@ const spec = (key: string, label: string, value: string | null) => ({
 
 /** Made up for tests. */
 export const phone = (over: Partial<ProductCard> = {}): ProductCard => ({
-  id: "FX001", title: "Alder Lite 4G", brand: "Alder", price: 12999, currency: "INR",
+  id: "FX001", title: "Alder Lite 4G", brand: "Alder", category: "phones", category_label: "Phones", price: 12999, currency: "INR",
   price_display: "₹12,999", availability: "in_stock", image_url: null, lead_feature: "Large text mode",
   highlights: [
     spec("ram_gb", "RAM", "8 GB"), spec("storage_gb", "Storage", "128 GB"),
@@ -15,6 +15,16 @@ export const phone = (over: Partial<ProductCard> = {}): ProductCard => ({
   ],
   ...over,
 }) as ProductCard;
+
+const PICTURES = "https://amazon-berkeley-objects.s3.amazonaws.com/images/original";
+
+/** Shaped like a record from the real catalogue: a picture, but no price and no stock. */
+export const lamp = (over: Partial<ProductCard> = {}): ProductCard => phone({
+  id: "B0TEST0001", title: "Testbrand Desk Lamp", brand: "Testbrand", category: "lighting", category_label: "Lighting", kind: "table-lamp",
+  price: null, price_display: "Price not listed", availability: "unknown", image_url: `${PICTURES}/aa/one.jpg`,
+  highlights: [spec("lumens", "Brightness", "450 lm"), spec("weight_kg", "Weight", "1.2 kg")], ...over,
+});
+export const lampPictures = ["one", "two"].map((name) => ({ url: `${PICTURES}/aa/${name}.jpg`, width: 900, height: 900 }));
 
 export const cart = (quantity = 1): Cart => ({
   items: [{

@@ -14,7 +14,7 @@ async function openFilters(page: Page): Promise<boolean> {
 
 test("a sentence becomes filters that can be changed by hand", async ({ page }) => {
   await page.goto("/");
-  await page.getByLabel("Describe the phone you need").fill("5G phone under 30000 with 8GB RAM");
+  await page.getByLabel("Describe what you need").first().fill("5G phone under 30000 with 8GB RAM");
   await page.getByRole("button", { name: "Search", exact: true }).click();
   const chips = page.getByRole("list", { name: "Active filters" });
   await expect(chips.getByRole("link", { name: "Remove Up to ₹30,000" })).toBeVisible();
@@ -27,7 +27,7 @@ test("a sentence becomes filters that can be changed by hand", async ({ page }) 
   // Two quick changes must both count.
   await page.getByRole("checkbox", { name: "NFC" }).check();
   await page.getByRole("checkbox", { name: "In stock" }).check();
-  if (inDrawer) await page.getByRole("button", { name: /^Show \d+ phones?$/ }).click();
+  if (inDrawer) await page.getByRole("button", { name: /^Show \d+ products?$/ }).click();
   await expect(chips.getByRole("link", { name: /Remove .*stock/i })).toBeVisible();
   await expect(chips.getByRole("link", { name: /Remove .*NFC/ })).toBeVisible();
   await expect(chips.getByRole("link", { name: "Remove Up to ₹30,000" })).toBeVisible();
@@ -59,13 +59,13 @@ test("compare two phones", async ({ page }) => {
   const cards = results(page);
   await cards.nth(0).getByRole("button", { name: /^Compare/ }).click();
   await cards.nth(1).getByRole("button", { name: /^Compare/ }).click();
-  await page.getByRole("complementary", { name: "Phones to compare" }).getByRole("link", { name: "Compare" }).click();
+  await page.getByRole("complementary", { name: "Products to compare" }).getByRole("link", { name: "Compare" }).click();
   const table = page.getByRole("region", { name: "Comparison table" });
   for (const row of ["Price", "RAM", "Storage", "5G", "NFC", "Weight", "Water resistance"]) {
     await expect(table.getByRole("rowheader", { name: row, exact: true })).toBeVisible();
   }
   // Missing for all: named once below. Missing for one: shown in its own cell.
-  await expect(page.getByText(/Not listed for any of these phones: .*operating system/)).toBeVisible();
+  await expect(page.getByText(/Not listed for any of these: .*operating system/)).toBeVisible();
   await page.goto("/compare?ids=FX005,FX009");
   await expect(table.getByRole("row", { name: /^Water resistance/ }).getByRole("cell", { name: "Not listed" })).toBeVisible();
 });
@@ -135,8 +135,8 @@ for (const path of ["/", "/search?q=5G+phone+under+35000", "/products/FX005", "/
 test("every page says nothing can be bought", async ({ page }) => {
   for (const path of ["/", "/search", "/products/FX005", "/compare", "/cart", "/checkout"]) {
     await page.goto(path);
-    await expect(page.getByText("Demonstration catalogue · No purchases available")).toBeVisible();
-    await expect(page.getByRole("contentinfo")).toContainText("These are sample phones, not real products.");
+    await expect(page.getByText(/^Demonstration shop.*No purchases available$/)).toBeVisible();
+    await expect(page.getByRole("contentinfo")).toContainText("Nothing can be bought here and no payment is taken.");
   }
 });
 
@@ -151,41 +151,41 @@ async function openShopLinks(page: Page) {
   return page.getByRole("navigation", { name: "Discover" });
 }
 
-test("browse by brand and category, then return to a viewed phone", async ({ page }) => {
+test("browse by brand and category, then return to a viewed product", async ({ page }) => {
   await page.goto("/");
   let links = await openShopLinks(page);
   await expect(links).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(links).toBeHidden();
   links = await openShopLinks(page);
-  await links.getByRole("list", { name: "Brands" }).getByRole("link", { name: /^Maple/ }).click();
-  await expect(page).toHaveURL(/brands_include=Maple/);
+  await links.getByRole("list", { name: "Brands" }).getByRole("link", { name: /^Solimo/ }).click();
+  await expect(page).toHaveURL(/brands_include=Solimo/);
   await expect(results(page)).toHaveCount(12);
-  for (const card of await results(page).all()) await expect(card).toContainText("Maple");
+  for (const card of await results(page).all()) await expect(card).toContainText("Solimo");
 
   links = await openShopLinks(page);
-  await links.getByRole("link", { name: /^5G phones/ }).click();
-  await expect(page.getByRole("link", { name: "Remove 5G" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Remove Brand: Maple" })).toHaveCount(0);
+  await links.getByRole("link", { name: /^Headphones/ }).click();
+  await expect(page.getByRole("link", { name: "Remove Headphones" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Remove Brand: Solimo" })).toHaveCount(0);
   const name = await results(page).first().getByRole("heading").first().getByRole("link").getAttribute("aria-label");
   await results(page).first().getByRole("heading").first().getByRole("link").click();
   await expect(page.getByRole("heading", { level: 1, name: name! })).toBeVisible();
-  await expect(page.getByRole("region", { name: "Why this phone?" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Why this one?" })).toBeVisible();
   await page.getByRole("link", { name: "Specora" }).first().click();
   await expect(page.getByRole("heading", { name: "Recently viewed" })).toBeVisible();
 });
 
 test("a home page question opens Shoppie and its next step works", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "Find a 5G phone under ₹25,000" }).click();
+  await page.getByRole("button", { name: "Show me Bluetooth speakers" }).click();
   const shoppie = page.getByRole("dialog", { name: "Shoppie" });
   await expect(shoppie.getByText(/match your search/)).toBeVisible();
-  await expect(page).toHaveURL(/max_price=25000/);
+  await expect(page).toHaveURL(/kinds=speaker.*bluetooth/);
   await shoppie.getByRole("button", { name: "Compare the first two" }).click();
   await shoppie.getByRole("link", { name: "See the full comparison" }).click();
   await expect(page.getByRole("region", { name: "Comparison table" })).toBeVisible();
   await page.getByRole("link", { name: /^Remove .* from the comparison$/ }).first().click();
-  await expect(page.getByRole("heading", { name: "Choose two or three phones" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Choose two or three products" })).toBeVisible();
 });
 
 for (const width of [360, 768, 1024, 1280, 1440]) {
@@ -204,7 +204,7 @@ test("everything opens and closes from the keyboard", async ({ page }, info) => 
   await page.goto("/");
   await page.keyboard.press("Tab");
   await expect(page.getByRole("link", { name: "Skip to content" })).toBeFocused();
-  const search = page.getByRole("button", { name: "Search phones" });
+  const search = page.getByRole("button", { name: "Search products" });
   await search.press("Enter");
   await expect(page.locator("#site-search")).toBeFocused();
   await page.keyboard.press("Escape");
@@ -227,7 +227,7 @@ test("results, count and chips are the ones the API returns, and the sentence su
   await search(page, query);
   await expect(page.getByRole("heading", { level: 1 })).toContainText(query);
   const api = await (await request.get(`/api/search?q=${encodeURIComponent(query)}`)).json();
-  await expect(page.getByText(`${api.total} phones match your search.`)).toBeVisible();
+  await expect(page.getByText(`${api.total} products match your search.`)).toBeVisible();
   const shown = await results(page).getByRole("heading", { level: 3 }).getByRole("link").evaluateAll((links) => links.map((link) => link.getAttribute("aria-label")));
   expect(shown).toEqual(api.items.map((item: { product: { title: string } }) => item.product.title));
   const chips = page.getByRole("list", { name: "Active filters" });
@@ -235,7 +235,7 @@ test("results, count and chips are the ones the API returns, and the sentence su
 
   const inDrawer = await openFilters(page);
   await page.getByRole("combobox", { name: "RAM" }).selectOption("8");
-  if (inDrawer) await page.getByRole("button", { name: /^Show \d+ phones?$/ }).click();
+  if (inDrawer) await page.getByRole("button", { name: /^Show \d+ products?$/ }).click();
   await expect(page).toHaveURL(/min_ram_gb=8/);
   await expect(page.getByRole("heading", { level: 1 })).toContainText(query);
   await page.reload();
@@ -246,11 +246,11 @@ test("results, count and chips are the ones the API returns, and the sentence su
   await expect(chips).toHaveCount(0);
 });
 
-test("an empty search shows every phone and nonsense is not passed off as a match", async ({ page }) => {
+test("an empty search shows everything and nonsense is not passed off as a match", async ({ page }) => {
   await page.goto("/");
   await search(page, "   ");
   await expect(page).toHaveURL(/\/search$/);
-  await expect(page.getByText(/phones in the catalogue/)).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Everything in the catalogue" })).toBeVisible();
   await search(page, "qwzx vbnk");
   await expect(page.getByText(/Nothing matches all of that|closest matches by meaning/).first()).toBeVisible();
 });
@@ -265,7 +265,7 @@ test("the comparison list lasts, grows and shrinks", async ({ page }) => {
   await page.getByRole("button", { name: "Compare Alder Pro 4G" }).first().click();
   await page.goto("/search");
   await page.reload();
-  await page.getByRole("complementary", { name: "Phones to compare" }).getByRole("link", { name: "Compare" }).click();
+  await page.getByRole("complementary", { name: "Products to compare" }).getByRole("link", { name: "Compare" }).click();
   const table = page.getByRole("region", { name: "Comparison table" });
   await expect(table.getByRole("columnheader")).toHaveCount(3);
   const rows = await table.getByRole("rowheader").count();
@@ -273,16 +273,16 @@ test("the comparison list lasts, grows and shrinks", async ({ page }) => {
   expect(await table.getByRole("rowheader").count()).toBeLessThan(rows);
   await page.getByRole("link", { name: "Remove Alder Pro 4G from the comparison" }).click();
   await expect(table.getByRole("columnheader")).toHaveCount(2);
-  await page.getByRole("link", { name: "Add a phone" }).click();
+  await page.getByRole("link", { name: "Add another" }).click();
   await choose(5);
-  await page.getByRole("complementary", { name: "Phones to compare" }).getByRole("link", { name: "Compare" }).click();
+  await page.getByRole("complementary", { name: "Products to compare" }).getByRole("link", { name: "Compare" }).click();
   await expect(table.getByRole("columnheader")).toHaveCount(3);
 });
 
 test("a fourth phone is refused with a reason", async ({ page }) => {
   await page.goto("/search");
   for (const index of [0, 1, 2, 3]) await results(page).nth(index).getByRole("button", { name: /^Compare/ }).click();
-  await expect(page.getByText("You can compare 3 phones at a time. Remove one first.")).toBeVisible();
+  await expect(page.getByText("You can compare 3 products at a time. Remove one first.")).toBeVisible();
 });
 
 test("the cart is the same everywhere, in order, and refuses what it must", async ({ page }) => {
@@ -352,8 +352,8 @@ test("on a product page Shoppie knows which phone is meant", async ({ page }) =>
   await shoppie.getByRole("textbox").fill("Does it have NFC?");
   await shoppie.getByRole("textbox").press("Enter");
   await expect(shoppie.getByText(/Alder Pro 4G .*NFC/).first()).toBeVisible();
-  await shoppie.getByRole("button", { name: "Show me alternatives to this phone" }).click();
-  await expect(shoppie.getByText(/In place of the Alder Pro 4G/)).toBeVisible();
+  await shoppie.getByRole("button", { name: "Show me something similar" }).click();
+  await expect(shoppie.getByText(/In place of Alder Pro 4G/)).toBeVisible();
 });
 
 test("Shoppie reports a failure and can try again", async ({ page }) => {

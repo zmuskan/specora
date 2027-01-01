@@ -1,16 +1,17 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
 
 import { ArrowIcon, BusyIcon, CloseIcon, FitIcon } from "@/components/common/icons";
 import { useCameraTour } from "@/hooks/use-camera-tour";
-import { HOME, LAST, STOPS } from "@/lib/camera-path";
+import { HOME, LAST, STOPS, SUBJECT } from "@/lib/camera-path";
 
 import styles from "./cinema.module.css";
 
 const ROUND = "inline-flex size-11 shrink-0 items-center justify-center rounded-[2px] border border-white/30 transition-colors hover:border-white hover:bg-white/10";
 
-/** The dark hero. Its phone can be explored by dragging, swiping, arrow keys or the buttons. */
+/** The dark hero. Its chair can be explored by dragging, swiping, arrow keys or the buttons. */
 export function CameraTour({ studio, scene, children }: { studio: ReactNode; scene: ReactNode; children: ReactNode }) {
   const { root, canvas, stop, touring, loading, failed, goTo, pointer } = useCameraTour();
   const opener = useRef<HTMLButtonElement>(null);
@@ -39,7 +40,7 @@ export function CameraTour({ studio, scene, children }: { studio: ReactNode; sce
 
   return (
     <div className={styles.room}>
-      <section ref={root} data-dark-scene data-touring={touring || undefined} aria-label="Find a phone" className={`on-dark ${styles.cinema}`}>
+      <section ref={root} data-dark-scene data-touring={touring || undefined} aria-label="Find what fits" className={`on-dark ${styles.cinema}`}>
         <div className={styles.art} {...pointer}>
           {studio}
           <div className={styles.stage}>
@@ -52,11 +53,11 @@ export function CameraTour({ studio, scene, children }: { studio: ReactNode; sce
           <button ref={opener} type="button" onClick={() => { pressed.current = true; void goTo(1); }} className="inline-flex min-h-11 items-center gap-2.5 rounded-[2px] border border-white/35 bg-studio/40 px-4 text-sm font-semibold transition-colors hover:border-white hover:bg-studio/70">
             <FitIcon /> Look closer
           </button>
-          <p className="mt-2.5 text-caption text-porcelain/75" role="status">{failed ? "The close-ups didn’t load. Please try again." : <>An illustration, not a listed phone<span className="max-lg:hidden">. Drag it to move in</span></>}</p>
+          <p className="mt-2.5 text-caption text-porcelain/75" role="status">{failed ? "The close-ups didn’t load. Please try again." : <Link href={`/products/${SUBJECT}`} className="underline decoration-white/30 underline-offset-4 transition-colors hover:text-white hover:decoration-white">Leila leather armchair<span className="max-lg:hidden">, by Stone &amp; Beam</span></Link>}</p>
         </div>
         <div ref={controls} role="group" aria-label="Camera close-up" inert={!touring} onKeyDown={keys} className={styles.controls}>
           <div aria-live="polite" className="min-w-0">
-            {touring && <><p className="font-serif text-2xl leading-tight tracking-[-0.01em]">{here.title}</p><p className="mt-0.5 text-sm text-porcelain/80">{failed ? "Some close-ups didn’t load. Try again in a moment." : here.note} <span className="sr-only">An illustration, not a photograph.</span></p></>}
+            {touring && <><p className="font-serif text-2xl leading-tight tracking-[-0.01em]">{here.title}</p><p className="mt-0.5 text-sm text-porcelain/80">{failed ? "Some close-ups didn’t load. Try again in a moment." : here.note} <span className="sr-only">A render of the product’s own 3D model, not a photograph.</span></p></>}
           </div>
           <div className="flex items-center gap-2.5">
             <button type="button" aria-label="Move back" onClick={() => void goTo(stop - 1)} className={ROUND}><ArrowIcon className="size-5 rotate-180" /></button>
@@ -67,7 +68,7 @@ export function CameraTour({ studio, scene, children }: { studio: ReactNode; sce
                 </li>
               ))}
             </ol>
-            <button ref={next} type="button" aria-label={stop === LAST ? "Return to the whole phone" : "Move closer"} aria-busy={loading} onClick={() => void goTo(stop === LAST ? HOME : stop + 1)} className={ROUND}>
+            <button ref={next} type="button" aria-label={stop === LAST ? "Return to the whole chair" : "Move closer"} aria-busy={loading} onClick={() => void goTo(stop === LAST ? HOME : stop + 1)} className={ROUND}>
               {loading ? <BusyIcon /> : <ArrowIcon />}
             </button>
             <button type="button" onClick={() => void goTo(0)} aria-label="Close the close-up" className={ROUND}><CloseIcon /></button>

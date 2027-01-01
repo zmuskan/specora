@@ -6,6 +6,7 @@ import {
 } from "react";
 
 import { api, ApiError } from "@/lib/api";
+import type { Pictured } from "@/lib/pictured";
 import { EMPTY_STATE } from "@/lib/search-state";
 import type { Cart, ShoppingState } from "@/types/api";
 
@@ -15,7 +16,11 @@ const COMPARE_EVENT = "specora-compare-change";
 
 const SHOPPING_KEY = "specora-shopping";
 
-export type CompareItem = { id: string; title: string };
+export type CompareItem = Pictured;
+
+/** Only what the tray shows, so a stored list stays small. */
+export const toCompareItem = ({ id, title, category, image_url }: CompareItem): CompareItem => ({ id, title, category, image_url });
+
 /** What the shopper is looking for, as the results page last had it. Shared with Shoppie. */
 export type Shopping = { state: ShoppingState; labels: string[]; total: number; asked?: string | null };
 
@@ -25,7 +30,7 @@ type Shop = {
   reloadCart: () => Promise<void>;
   /** Runs a cart request and shows its result everywhere. Rejects if it fails. */
   changeCart: (request: () => Promise<Cart>) => Promise<void>;
-  /** Resolves to whether the phone was added. */
+  /** Resolves to whether the product was added. */
   addToCart: (id: string, title: string) => Promise<boolean>;
   compare: CompareItem[];
   toggleCompare: (item: CompareItem) => void;
@@ -42,7 +47,7 @@ type Shop = {
   /** Null until the first search. Kept for this tab, so it survives other pages and a reload. */
   shopping: Shopping | null;
   setShopping: (shopping: Shopping | null) => void;
-  /** Makes one phone the subject, without changing the requirements. */
+  /** Makes one product the subject, without changing the requirements. */
   lookAt: (id: string) => void;
 };
 
@@ -167,7 +172,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   const toggleCompare = useCallback((item: CompareItem) => {
     const items = parseCompare(readStored());
     if (items.some((i) => i.id === item.id)) saveCompare(items.filter((i) => i.id !== item.id));
-    else if (items.length >= MAX_COMPARE) setNotice(`You can compare ${MAX_COMPARE} phones at a time. Remove one first.`);
+    else if (items.length >= MAX_COMPARE) setNotice(`You can compare ${MAX_COMPARE} products at a time. Remove one first.`);
     else saveCompare([...items, item]);
   }, []);
 

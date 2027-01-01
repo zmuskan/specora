@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 
 import { useShop } from "@/hooks/use-shop";
 
-/** A card's picture area. The marks show on hover, and stay while the phone is being compared. */
+/** A card's picture area. The marks show on hover, and stay while the product is being compared. */
 export function FitStage({ id, best = false, wide = false, children }: { id: string; best?: boolean; wide?: boolean; children: ReactNode }) {
   const { compare } = useShop();
   const on = best || compare.some((item) => item.id === id);

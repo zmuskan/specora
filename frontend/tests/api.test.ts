@@ -30,11 +30,11 @@ describe("replies from the API", () => {
     expect(failure(new TypeError("fetch failed"), "Offline.").message).toBe("Offline.");
   });
 
-  it("always sends Shoppie the requirements on the page", async () => {
+  it("always sends Shoppie the requirements and the products on the page", async () => {
     const fetch = vi.fn<typeof globalThis.fetch>(async () => json({ reply: {}, state: {}, products: [] }));
     vi.stubGlobal("fetch", fetch);
-    await api.chat("hello", EMPTY_STATE);
-    expect(JSON.parse(String(fetch.mock.lastCall![1]?.body))).toEqual({ message: "hello", state: EMPTY_STATE });
+    await api.chat("hello", EMPTY_STATE, ["A"]);
+    expect(JSON.parse(String(fetch.mock.lastCall![1]?.body))).toEqual({ message: "hello", state: EMPTY_STATE, focus: ["A"] });
   });
 });
 

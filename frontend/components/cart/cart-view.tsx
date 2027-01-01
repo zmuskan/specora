@@ -6,7 +6,8 @@ import { useState } from "react";
 import { MinusIcon, PlusIcon } from "@/components/common/icons";
 import { MessagePanel } from "@/components/common/message-panel";
 import { Price } from "@/components/products/price";
-import { ILLUSTRATION_NOTE, ProductImage } from "@/components/products/product-image";
+import { IllustrationNote } from "@/components/products/illustration-note";
+import { ProductImage } from "@/components/products/product-image";
 import { useLastSearch } from "@/components/search/back-to-results";
 import { useShop } from "@/hooks/use-shop";
 import { api, ApiError } from "@/lib/api";
@@ -39,8 +40,9 @@ export function CartView() {
     );
   }
   if (cart.items.length === 0) {
-    return <MessagePanel title="Your cart is empty" actions={<Link href="/search" className="button-primary">Browse phones</Link>}>When a phone feels right, keep it here while you decide.</MessagePanel>;
+    return <MessagePanel title="Your cart is empty" actions={<Link href="/search" className="button-primary">Browse products</Link>}>When something feels right, keep it here while you decide.</MessagePanel>;
   }
+  const unpriced = cart.subtotal === null;
   const step = "inline-flex size-11 items-center justify-center transition-colors hover:text-forest disabled:cursor-not-allowed disabled:text-grey";
   return (
     <div className="grid items-start gap-x-16 gap-y-12 lg:grid-cols-[minmax(0,1fr)_22rem]">
@@ -55,10 +57,10 @@ export function CartView() {
                     <p className="text-caption text-charcoal">{line.product.brand}</p>
                     <Link href={`/products/${line.product.id}`} aria-label={line.product.title} className="text-[1.0625rem] font-semibold transition-colors hover:text-forest">{modelName(line.product.title, line.product.brand)}</Link>
                   </div>
-                  <Price value={line.line_total_display} />
+                  {line.line_total !== null && <Price value={line.line_total_display} />}
                 </div>
-                <p className="mt-0.5 text-sm tabular-nums text-charcoal">{line.product.price_display} each</p>
-                {line.problem && <p className="mt-1 text-sm font-medium text-alert">{line.problem}</p>}
+                {line.product.price !== null && <p className="mt-0.5 text-sm tabular-nums text-charcoal">{line.product.price_display} each</p>}
+                {line.problem && !unpriced && <p className="mt-1 text-sm font-medium text-alert">{line.problem}</p>}
                 <div className="mt-auto flex items-center justify-between gap-3 pt-4">
                   <div role="group" aria-label={`Quantity of ${line.product.title}`} className="flex items-center rounded-[2px] border border-grey/60">
                     <button type="button" aria-label="One fewer" className={step} disabled={busy || line.quantity <= 1} onClick={() => change(() => api.setQuantity(line.id, line.quantity - 1))}><MinusIcon className="size-4" /></button>
@@ -71,12 +73,14 @@ export function CartView() {
             </li>
           ))}
         </ul>
-        <p className="mt-5 text-caption text-charcoal">{ILLUSTRATION_NOTE}</p>
+        <IllustrationNote products={cart.items.map((line) => line.product)} className="mt-5" />
       </div>
       <aside className="border-t border-ink/70 pt-5 lg:sticky lg:top-28" aria-label="Summary">
         <h2 className="font-semibold">Summary</h2>
-        <p className="mt-4 flex items-baseline justify-between"><span className="text-charcoal">Subtotal</span><span data-testid="subtotal"><Price value={cart.subtotal_display} size="page" /></span></p>
-        <p className="mt-3 text-caption text-charcoal">Delivery and taxes aren&rsquo;t worked out, because this demonstration doesn&rsquo;t take orders.</p>
+        <p className="mt-4 flex items-baseline justify-between"><span className="text-charcoal">Subtotal</span><span data-testid="subtotal"><Price value={cart.subtotal_display} size="page" listed={cart.subtotal !== null} /></span></p>
+        <p className="mt-3 text-caption text-charcoal">
+          {unpriced ? "This catalogue has no prices, so there is nothing to add up. Your cart keeps what you chose." : "Delivery and taxes aren’t worked out, because this demonstration doesn’t take orders."}
+        </p>
         <Link href="/checkout" className="button-primary mt-6 min-h-13 w-full">Preview checkout</Link>
         <Link href={lastSearch ?? "/search"} className="button-quiet mt-2.5 min-h-13 w-full">Continue shopping</Link>
       </aside>

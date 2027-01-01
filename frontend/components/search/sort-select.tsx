@@ -7,16 +7,7 @@ import { ChevronIcon } from "@/components/common/icons";
 import { searchHref } from "@/lib/search-state";
 import type { ShoppingState, SortBy } from "@/types/api";
 
-const OPTIONS: { value: SortBy; label: string }[] = [
-  { value: "recommended", label: "Best match" },
-  { value: "price_low", label: "Price, low to high" },
-  { value: "price_high", label: "Price, high to low" },
-  { value: "battery_high", label: "Battery capacity" },
-  { value: "weight_low", label: "Lightest" },
-  { value: "display_high", label: "Refresh rate" },
-];
-
-export function SortSelect({ state, asked }: { state: ShoppingState; asked?: string | null }) {
+export function SortSelect({ state, orders, asked }: { state: ShoppingState; orders: { value: SortBy; label: string }[]; asked?: string | null }) {
   const router = useRouter();
   const [sortBy, setSortBy] = useOptimistic(state.sort_by);
   const change = (next: SortBy) =>
@@ -32,7 +23,7 @@ export function SortSelect({ state, asked }: { state: ShoppingState; asked?: str
         value={sortBy}
         onChange={(event) => change(event.target.value as SortBy)}
       >
-        {OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+        {orders.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
       </select>
       <ChevronIcon className="pointer-events-none absolute right-0 size-4" />
     </label>

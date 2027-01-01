@@ -1,8 +1,8 @@
 import { getImageProps, type StaticImageData } from "next/image";
 
-import tallPhone from "@/assets/cinema/tall-phone.webp";
+import tallSubject from "@/assets/cinema/tall-subject.webp";
 import tallPlate from "@/assets/cinema/tall-plate.webp";
-import widePhone from "@/assets/cinema/wide-phone.webp";
+import wideSubject from "@/assets/cinema/wide-subject.webp";
 import widePlate from "@/assets/cinema/wide-plate.webp";
 import { SearchField } from "@/components/search/search-field";
 import { SearchShortcuts } from "@/components/search/search-shortcuts";
@@ -30,15 +30,15 @@ export function Hero() {
       scene={
         <>
           <p className={styles.type}><span>The right</span> <span>fit.</span></p>
-          <Scene wide={widePhone} tall={tallPhone} alt="Illustration of an unbranded phone standing in a dark studio, seen from behind" className={`${styles.layer} ${styles.phone}`} />
+          <Scene wide={wideSubject} tall={tallSubject} alt="A tufted saddle-brown leather armchair in a dark studio" className={`${styles.layer} ${styles.subject}`} />
         </>
       }
     >
       <p className="label text-porcelain/75">The smarter way to choose</p>
       <h1 className={styles.headline}>
-        A phone that feels right. <em>A choice that makes sense.</em>
+        Things that feel right. <em>Choices that make sense.</em>
       </h1>
-      <p className="mt-3 text-porcelain/80 max-sm:hidden">Tell us what matters. Explore the details. Find the phone that fits.</p>
+      <p className="mt-3 text-porcelain/80 max-sm:hidden">Tell us what matters. Explore the details. Find the one that fits.</p>
       <div className="mt-5 text-ink sm:mt-6"><SearchField id="home-search" large tone="bright" /></div>
       <div className="on-dark mt-1.5"><SearchShortcuts /></div>
     </CameraTour>

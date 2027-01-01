@@ -116,8 +116,8 @@
   .check:checked {
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18' fill='none' stroke='white' stroke-width='1.8'%3E%3Cpath d='m4.5 9.3 3 3 6-6.6'/%3E%3C/svg%3E");
   }
-  /* The Specora signature: four corner marks that close in on a phone once it fits. They frame
-     pictures of phones and nothing else. Add fit-on for a phone that is the answer or is chosen. */
+  /* The Specora signature: four corner marks that close in on a product once it fits. They frame
+     pictures of products and nothing else. Add fit-on for one that is the answer or is chosen. */
   .fit {
     position: relative;
   }

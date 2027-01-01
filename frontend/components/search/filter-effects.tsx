@@ -12,7 +12,7 @@ export function FilterEffects({ steps, size }: { steps: FilterStep[]; size: numb
       <div className="mt-2 overflow-x-auto">
         <table className="w-full max-w-2xl border-collapse text-left tabular-nums">
           <caption className="mb-2 text-left text-charcoal">
-            Starting from {size} phones. A phone with no listed value cannot meet a requirement.
+            Starting from {size.toLocaleString("en-IN")} products. One with no listed value cannot meet a requirement.
           </caption>
           <thead>
             <tr className="border-b border-ink/40">
@@ -26,9 +26,9 @@ export function FilterEffects({ steps, size }: { steps: FilterStep[]; size: numb
             {steps.map((step) => (
               <tr key={step.key} className="border-b border-hairline">
                 <th scope="row" className="py-1.5 pr-4 font-normal">{step.label}</th>
-                <td className="py-1.5 pr-4 text-right font-medium">{step.after}</td>
-                <td className="py-1.5 pr-4 text-right">{step.removed}</td>
-                <td className="py-1.5 text-right">{step.unknown}</td>
+                <td className="py-1.5 pr-4 text-right font-medium">{step.after.toLocaleString("en-IN")}</td>
+                <td className="py-1.5 pr-4 text-right">{step.removed.toLocaleString("en-IN")}</td>
+                <td className="py-1.5 text-right">{step.unknown.toLocaleString("en-IN")}</td>
               </tr>
             ))}
           </tbody>

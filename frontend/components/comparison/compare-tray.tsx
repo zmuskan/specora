@@ -13,7 +13,7 @@ export function CompareTray() {
   const path = usePathname();
   if (compare.length === 0 || path === "/compare" || assistantOpen) return null;
   return (
-    <aside aria-label="Phones to compare" className="fixed inset-x-0 bottom-0 z-20 border-t border-hairline bg-porcelain">
+    <aside aria-label="Products to compare" className="fixed inset-x-0 bottom-0 z-20 border-t border-hairline bg-porcelain">
       <div className="page flex min-h-16 items-center gap-4 py-2">
         <ul className="flex min-w-0 flex-1 gap-2 sm:gap-6">
           {compare.map((item) => (

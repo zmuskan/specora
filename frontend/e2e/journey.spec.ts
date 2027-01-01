@@ -14,7 +14,7 @@ test("a whole visit", async ({ page, isMobile }) => {
     const address = new URL(page.url());
     address.searchParams.delete("asked");
     const answer = await (await page.request.get(`/api/search${address.search}`)).json();
-    await expect(page.getByText(new RegExp(`^${answer.total} phones? match`)).first()).toBeVisible();
+    await expect(page.getByText(new RegExp(`^${answer.total} products? match`)).first()).toBeVisible();
     await expect.poll(titles).toEqual(answer.items.map((item: { product: { title: string } }) => item.product.title));
     const chips = page.getByRole("list", { name: "Active filters" });
     for (const filter of answer.filters) await expect(chips.getByRole("link", { name: `Remove ${filter.label}` })).toBeVisible();
@@ -33,8 +33,8 @@ test("a whole visit", async ({ page, isMobile }) => {
     await page.goto("/");
     await page.getByRole("button", { name: isMobile ? "Menu" : "Discover" }).click();
     await expect(isMobile ? page.getByRole("dialog", { name: "Menu" }) : page.getByRole("navigation", { name: "Discover" })).toBeVisible();
-    await (isMobile ? page.getByRole("dialog", { name: "Menu" }) : page.getByRole("navigation", { name: "Main" })).getByRole("link", { name: "All phones" }).click();
-    await expect(page.getByText(/phones in the catalogue/)).toBeVisible();
+    await (isMobile ? page.getByRole("dialog", { name: "Menu" }) : page.getByRole("navigation", { name: "Main" })).getByRole("link", { name: "Everything" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Everything in the catalogue" })).toBeVisible();
     await page.locator("#results-search").fill(query);
     await page.locator("#results-search").press("Enter");
     await expect(page.getByRole("heading", { level: 1 })).toContainText(query);
@@ -44,7 +44,7 @@ test("a whole visit", async ({ page, isMobile }) => {
   await test.step("filter and sort", async () => {
     if (isMobile) await page.getByRole("button", { name: /^Filters/ }).click();
     await page.getByRole("combobox", { name: "RAM" }).selectOption("8");
-    if (isMobile) await page.getByRole("button", { name: /^Show \d+ phone/ }).click();
+    if (isMobile) await page.getByRole("button", { name: /^Show \d+ product/ }).click();
     await expect(page).toHaveURL(/min_ram_gb=8/);
     await matchesApi();
     await page.getByRole("combobox", { name: "Sort by" }).selectOption("price_low");
@@ -70,7 +70,7 @@ test("a whole visit", async ({ page, isMobile }) => {
   await test.step("compare two", async () => {
     const second = (await titles())[1]!;
     await page.getByRole("button", { name: `Compare ${second}`, exact: true }).click();
-    await page.getByRole("complementary", { name: "Phones to compare" }).getByRole("link", { name: "Compare" }).click();
+    await page.getByRole("complementary", { name: "Products to compare" }).getByRole("link", { name: "Compare" }).click();
     const table = page.getByRole("region", { name: "Comparison table" });
     for (const title of [first, second]) await expect(table.getByRole("link", { name: title, exact: true })).toBeVisible();
     const all = await table.getByRole("rowheader").count();
@@ -89,7 +89,7 @@ test("a whole visit", async ({ page, isMobile }) => {
     await expect(page).toHaveURL(results);
     await page.reload();
     await expect(page.getByTestId("cart-count")).toHaveText("2");
-    await expect(page.getByRole("complementary", { name: "Phones to compare" })).toBeVisible();
+    await expect(page.getByRole("complementary", { name: "Products to compare" })).toBeVisible();
   });
 
   await test.step("narrow it down with Shoppie", async () => {

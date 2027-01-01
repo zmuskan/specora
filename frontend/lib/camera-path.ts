@@ -6,22 +6,25 @@ export type Shape = keyof typeof path;
 export const STEPS = 5;
 export const TILTS = 13;
 /** The slice of the wide picture that the tilt frames cover. */
-export const TILT_CROP = [0.47, 0.84] as const;
+export const TILT_CROP = [0.38, 0.95] as const;
+
+/** The chair in the picture, which is in the catalogue. Its 3D model is from Amazon Berkeley Objects, CC BY 4.0. */
+export const SUBJECT = "B07P5LMG21";
 
 export const STOPS = [
-  { name: "Phone", title: "The whole phone", note: "Drag, swipe or use the arrows to move closer." },
-  { name: "Camera", title: "The camera", note: "Three lenses and a light on one raised plate." },
-  { name: "Rings", title: "The rings", note: "Turned metal around a stepped black barrel." },
-  { name: "Glass", title: "The glass", note: "Curved layers, each catching the studio lights." },
+  { name: "Chair", title: "The whole chair", note: "Drag, swipe or use the arrows to move closer." },
+  { name: "Back", title: "The back", note: "Two rows of buttons, pulled deep into the leather." },
+  { name: "Folds", title: "The folds", note: "Each button gathers the leather around it." },
+  { name: "Grain", title: "The grain", note: "Up close, the surface is never one colour." },
 ] as const;
 export const LAST = STOPS.length - 1;
-/** Moving on from the last stop brings the camera back to the whole phone. */
+/** Moving on from the last stop brings the camera back to the whole chair. */
 export const HOME = LAST + 1;
 
 /** The tour runs out along the camera's path and then back, so this turns tour progress into a distance along it. */
 export const along = (at: number) => (at <= LAST ? Math.max(at, 0) : Math.max((HOME - at) * LAST, 0));
 
-/** The first moments of the tour only fade the lettering away, over a phone that has not moved yet. */
+/** The first moments of the tour only fade the lettering away, over a chair that has not moved yet. */
 const PAUSE = 0.12;
 export const travelled = (at: number) => {
   const distance = along(at);
@@ -40,7 +43,7 @@ export function settle(at: number, speed: number, from: number): number {
 export type Placed = { frame: number; x: number; y: number; scale: number; opacity: number };
 
 /**
- * The two rendered frames around a point on the path, each scaled and shifted so its lens lands in the same place.
+ * The two rendered frames around a point on the path, each scaled and shifted so its button lands in the same place.
  * That keeps the move smooth with few pictures. Positions are fractions of the picture.
  */
 export function framesAt(shape: Shape, distance: number): Placed[] {

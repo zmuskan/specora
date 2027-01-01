@@ -9,7 +9,7 @@ import { ApiError } from "@/lib/api";
 import { load } from "@/lib/server-api";
 import type { CompareResponse } from "@/types/api";
 
-export const metadata: Metadata = { title: "Compare phones" };
+export const metadata: Metadata = { title: "Compare" };
 
 export default async function ComparePage({ searchParams }: { searchParams: Promise<{ ids?: string | string[] }> }) {
   const raw = (await searchParams).ids;
@@ -27,7 +27,7 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
   return (
     <div className="page pt-8 lg:pt-12">
       <h1 className="title mb-8">Side by side</h1>
-      {problem && <MessagePanel title="We can't compare those" actions={<><TryAgain /><Link href="/search" className="button-quiet">See all phones</Link></>}>{problem}</MessagePanel>}
+      {problem && <MessagePanel title="We can't compare those" actions={<><TryAgain /><Link href="/search" className="button-quiet">See everything</Link></>}>{problem}</MessagePanel>}
       {data && <CompareTable data={data} />}
       {!problem && !data && <CompareEmpty />}
     </div>

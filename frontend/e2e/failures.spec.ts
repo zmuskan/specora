@@ -10,12 +10,12 @@ let mode: "down" | "slow" | "html" | "wrong" | "empty" = "down";
 let backend: Server;
 let site: ChildProcess;
 
-const info = { source: null, is_demonstration: false, products: 0 };
-const filters = { brands: [], price_min: null, price_max: null, ram_gb: [], storage_gb: [], water_ratings: [], total: 0 };
+const info = { source: null, is_demonstration: false, samples: 0, products: 0, categories: 0, has_prices: false, source_info: null };
+const filters = { brands: [], price_min: null, price_max: null, ram_gb: [], storage_gb: [], water_ratings: [], facets: [], total: 0 };
 const noPhones = {
   status: "no_results", message: "No phone matches that search.", filters: [], catalogue_size: 0, total: 0, page: 1, page_size: 12,
   items: [], retrieval_mode: "none", notes: [], interpreter: "rules", clarification: null,
-  state: { constraints: { brands_include: [], brands_exclude: [] }, preferences: [], sort_by: "recommended", search_text: "", last_results: [] },
+  state: { constraints: { brands_include: [], brands_exclude: [], categories: [], kinds: [], attributes: {} }, preferences: [], sort_by: "recommended", search_text: "", last_results: [] },
 };
 
 function reply(path: string, response: ServerResponse) {
@@ -49,14 +49,14 @@ test.afterAll(() => {
 });
 
 for (const broken of ["down", "html", "wrong"] as const) {
-  test(`backend ${broken}: every page says so and shows no phones`, async ({ page }) => {
+  test(`backend ${broken}: every page says so and shows no products`, async ({ page }) => {
     mode = broken;
     const at = (path: string) => page.goto(`http://127.0.0.1:${SITE}${path}`);
     await at("/search?q=5G+phone");
     await expect(page.getByRole("heading", { name: "We couldn't search just now" })).toBeVisible();
     await expect(page.getByRole("article")).toHaveCount(0);
     await at("/");
-    await expect(page.getByRole("heading", { name: "We can't show phones right now" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "We can't show products right now" })).toBeVisible();
     await at("/products/FX001");
     await expect(page.getByRole("heading", { name: "This page didn't load" })).toBeVisible();
     await at("/compare?ids=FX001,FX002");

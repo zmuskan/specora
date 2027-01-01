@@ -5,7 +5,12 @@ const config: NextConfig = {
   outputFileTracingRoot: __dirname,
   poweredByHeader: false,
   // 90 keeps the dark opening picture free of banding.
-  images: { qualities: [75, 90] },
+  images: {
+    qualities: [75, 90],
+    // Product pictures stay with the dataset that published them. They are resized here, never copied.
+    remotePatterns: [new URL("https://amazon-berkeley-objects.s3.amazonaws.com/images/original/**")],
+    minimumCacheTTL: 60 * 60 * 24 * 30,
+  },
   async headers() {
     return [
       {

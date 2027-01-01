@@ -99,7 +99,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Filters */
+        /**
+         * Filters
+         * @description Filters for the shelves or kinds in view, counted from the products on them.
+         */
         get: operations["filters_api_filters_get"];
         put?: never;
         post?: never;
@@ -287,7 +290,7 @@ export interface components {
             /** Item Count */
             item_count: number;
             /** Subtotal */
-            subtotal: number;
+            subtotal: number | null;
             /** Subtotal Display */
             subtotal_display: string;
         };
@@ -328,28 +331,37 @@ export interface components {
             source: string | null;
             /** Is Demonstration */
             is_demonstration: boolean;
+            /** Samples */
+            samples: number;
             /** Products */
             products: number;
+            /** Categories */
+            categories: number;
+            /** Has Prices */
+            has_prices: boolean;
+            source_info: components["schemas"]["SourceInfo"] | null;
         };
         /** Category */
         Category: {
             /** Key */
             key: string;
-            /** Title */
-            title: string;
-            /** Description */
-            description: string;
+            /** Label */
+            label: string;
+            /** Group */
+            group: string;
             /** Count */
             count: number;
-            /** Constraints */
-            constraints: {
-                [key: string]: unknown;
-            };
+            /** Image Url */
+            image_url: string | null;
+            /** Kinds */
+            kinds: components["schemas"]["KindCount"][];
         };
         /** ChatRequest */
         ChatRequest: {
             /** Message */
             message: string;
+            /** Focus */
+            focus?: string[];
             state?: components["schemas"]["ShoppingState"] | null;
         };
         /** ChatResponse */
@@ -362,6 +374,7 @@ export interface components {
             products: components["schemas"]["ProductCard"][];
             /** Total */
             total: number | null;
+            relaxed?: components["schemas"]["Relaxed"] | null;
             /** Compare Ids */
             compare_ids: string[];
             /** Notes */
@@ -449,6 +462,14 @@ export interface components {
             brands_include?: string[];
             /** Brands Exclude */
             brands_exclude?: string[];
+            /** Categories */
+            categories?: string[];
+            /** Kinds */
+            kinds?: string[];
+            /** Attributes */
+            attributes?: {
+                [key: string]: string;
+            };
         };
         /** ErrorResponse */
         ErrorResponse: {
@@ -480,8 +501,37 @@ export interface components {
             /** Document Id */
             document_id: number | null;
         };
+        /**
+         * Facet
+         * @description A category attribute shoppers can filter by, with what this catalogue lists for it.
+         */
+        Facet: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "flag" | "min" | "max" | "options";
+            /** Unit */
+            unit: string;
+            /** Listed */
+            listed: number;
+            /** Total */
+            total: number;
+            /** Options */
+            options: components["schemas"]["OptionCount"][];
+            /** Low */
+            low: number | null;
+            /** High */
+            high: number | null;
+        };
         /** FilterOptions */
         FilterOptions: {
+            /** Facets */
+            facets: components["schemas"]["Facet"][];
             /** Brands */
             brands: components["schemas"]["BrandCount"][];
             /** Price Min */
@@ -538,14 +588,40 @@ export interface components {
             /** Generation Provider */
             generation_provider: boolean;
         };
+        /** KindCount */
+        KindCount: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Count */
+            count: number;
+        };
+        /** OptionCount */
+        OptionCount: {
+            /** Value */
+            value: string;
+            /** Count */
+            count: number;
+        };
         /** ProductCard */
         ProductCard: {
             /** Id */
             id: string;
             /** Title */
             title: string;
+            /** Name */
+            name: string;
             /** Brand */
             brand: string;
+            /** Category */
+            category: string;
+            /** Category Label */
+            category_label: string;
+            /** Kind */
+            kind: string | null;
+            /** Kind Label */
+            kind_label: string | null;
             /** Price */
             price: number | null;
             /** Price Display */
@@ -557,6 +633,8 @@ export interface components {
             availability: "in_stock" | "out_of_stock" | "unknown";
             /** Image Url */
             image_url: string | null;
+            /** Image Count */
+            image_count: number;
             /** Lead Feature */
             lead_feature: string | null;
             /** Highlights */
@@ -568,8 +646,18 @@ export interface components {
             id: string;
             /** Title */
             title: string;
+            /** Name */
+            name: string;
             /** Brand */
             brand: string;
+            /** Category */
+            category: string;
+            /** Category Label */
+            category_label: string;
+            /** Kind */
+            kind: string | null;
+            /** Kind Label */
+            kind_label: string | null;
             /** Price */
             price: number | null;
             /** Price Display */
@@ -581,12 +669,18 @@ export interface components {
             availability: "in_stock" | "out_of_stock" | "unknown";
             /** Image Url */
             image_url: string | null;
+            /** Image Count */
+            image_count: number;
             /** Lead Feature */
             lead_feature: string | null;
             /** Highlights */
             highlights: components["schemas"]["SpecValue"][];
+            /** Images */
+            images: components["schemas"]["ProductImage"][];
             /** Description */
             description: string | null;
+            /** Features */
+            features: string[];
             /** Specifications */
             specifications: components["schemas"]["SpecValue"][];
             /** Other Attributes */
@@ -597,12 +691,32 @@ export interface components {
             source: string;
             /** Source Record */
             source_record: string;
+            /** Source Url */
+            source_url: string | null;
+            source_info: components["schemas"]["SourceInfo"];
+            /** Attribute Sources */
+            attribute_sources: {
+                [key: string]: string;
+            };
+            /** Grouped Listings */
+            grouped_listings: number;
             /** Strengths */
             strengths: string[];
             /** Considerations */
             considerations: string[];
+            /** Versions */
+            versions: components["schemas"]["ProductCard"][];
             /** Related */
             related: components["schemas"]["ProductCard"][];
+        };
+        /** ProductImage */
+        ProductImage: {
+            /** Url */
+            url: string;
+            /** Width */
+            width: number | null;
+            /** Height */
+            height: number | null;
         };
         /** ProductPage */
         ProductPage: {
@@ -638,6 +752,18 @@ export interface components {
             /** Preference Score */
             preference_score: number;
             retrieval: components["schemas"]["RetrievalTrace"] | null;
+        };
+        /**
+         * Relaxed
+         * @description What dropping the requirements that leave nothing would show.
+         */
+        Relaxed: {
+            /** Keys */
+            keys: string[];
+            /** Labels */
+            labels: string[];
+            /** Total */
+            total: number;
         };
         /** RetrievalTrace */
         RetrievalTrace: {
@@ -697,6 +823,7 @@ export interface components {
             retrieval_mode: string;
             /** Notes */
             notes: string[];
+            relaxed?: components["schemas"]["Relaxed"] | null;
             /** Clarification */
             clarification?: string | null;
             /**
@@ -709,13 +836,13 @@ export interface components {
         ShoppingState: {
             constraints?: components["schemas"]["Constraints"];
             /** Preferences */
-            preferences?: ("battery" | "camera" | "performance" | "display" | "lightweight")[];
+            preferences?: ("battery" | "camera" | "performance" | "display" | "lightweight" | "compact")[];
             /**
              * Sort By
              * @default recommended
              * @enum {string}
              */
-            sort_by: "recommended" | "price_low" | "price_high" | "battery_high" | "weight_low" | "display_high";
+            sort_by: "recommended" | "price_low" | "price_high" | "battery_high" | "weight_low" | "display_high" | "capacity_high" | "power_high" | "width_low";
             /**
              * Search Text
              * @default
@@ -723,6 +850,25 @@ export interface components {
             search_text: string;
             /** Last Results */
             last_results?: string[];
+        };
+        /** SourceInfo */
+        SourceInfo: {
+            /** Key */
+            key: string;
+            /** Name */
+            name: string;
+            /** Url */
+            url: string | null;
+            /** Licence */
+            licence: string | null;
+            /** Licence Url */
+            licence_url: string | null;
+            /** Credit */
+            credit: string | null;
+            /** Changes */
+            changes: string | null;
+            /** Note */
+            note: string | null;
         };
         /** SpecValue */
         SpecValue: {
@@ -879,7 +1025,7 @@ export interface operations {
             query?: {
                 page?: number;
                 page_size?: number;
-                sort_by?: "recommended" | "price_low" | "price_high" | "battery_high" | "weight_low" | "display_high";
+                sort_by?: "recommended" | "price_low" | "price_high" | "battery_high" | "weight_low" | "display_high" | "capacity_high" | "power_high" | "width_low";
                 brand?: string | null;
                 in_stock?: boolean;
             };
@@ -1079,7 +1225,10 @@ export interface operations {
     };
     filters_api_filters_get: {
         parameters: {
-            query?: never;
+            query?: {
+                categories?: string[] | null;
+                kinds?: string[] | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -1218,8 +1367,8 @@ export interface operations {
                 interpret?: boolean;
                 page?: number;
                 page_size?: number;
-                sort_by?: ("recommended" | "price_low" | "price_high" | "battery_high" | "weight_low" | "display_high") | null;
-                preferences?: ("battery" | "camera" | "performance" | "display" | "lightweight")[];
+                sort_by?: ("recommended" | "price_low" | "price_high" | "battery_high" | "weight_low" | "display_high" | "capacity_high" | "power_high" | "width_low") | null;
+                preferences?: ("battery" | "camera" | "performance" | "display" | "lightweight" | "compact")[];
                 max_price?: number | null;
                 min_price?: number | null;
                 min_ram_gb?: number | null;
@@ -1236,6 +1385,9 @@ export interface operations {
                 in_stock?: boolean | null;
                 brands_include?: string[];
                 brands_exclude?: string[];
+                categories?: string[];
+                kinds?: string[];
+                attributes?: string[];
             };
             header?: never;
             path?: never;

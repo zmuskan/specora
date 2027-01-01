@@ -19,7 +19,7 @@ export const PlusIcon = (props: Props) => <Icon {...props}><path d="M10 4.5v11M4
 export const MinusIcon = (props: Props) => <Icon {...props}><path d="M4.5 10h11" /></Icon>;
 /** Turns while a request is on its way. */
 export const BusyIcon = ({ className = "size-5" }: Props) => <Icon className={`animate-spin ${className}`}><path d="M10 3.5a6.5 6.5 0 1 1-6.5 6.5" /></Icon>;
-/** The signature in miniature. The centre fills when the phone is chosen. */
+/** The signature in miniature. The centre fills when the product is chosen. */
 export const FitIcon = ({ className = "size-4", on = false }: Props & { on?: boolean }) => (
   <Icon className={className}>
     <path d="M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4" />

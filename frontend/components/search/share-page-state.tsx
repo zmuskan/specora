@@ -12,7 +12,7 @@ export function SharePageState(props: Shopping) {
   return null;
 }
 
-/** On a product page "it" means this phone. The shopper's requirements stay as they were. */
+/** On a product page "it" means this product. The shopper's requirements stay as they were. */
 export function ShareProduct({ id }: { id: string }) {
   const { lookAt } = useShop();
   useEffect(() => lookAt(id), [id, lookAt]);

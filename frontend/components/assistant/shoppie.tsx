@@ -7,6 +7,7 @@ import { ArrowIcon, CloseIcon, FitIcon } from "@/components/common/icons";
 import { useShop, type Shopping } from "@/hooks/use-shop";
 import { api, ApiError } from "@/lib/api";
 import { EMPTY_STATE, searchHref, stateKey } from "@/lib/search-state";
+import { countOf } from "@/lib/words";
 import type { ChatResponse } from "@/types/api";
 
 import { Reply } from "./reply";
@@ -16,9 +17,10 @@ type Turn =
   | { id: number; from: "shoppie"; reply: ChatResponse }
   | { id: number; from: "failure"; text: string; question: string };
 
-const STARTERS = ["Find a 5G phone under ₹25,000", "I care most about battery", "Something light with plenty of storage", "What does IP68 mean?"];
+const STARTERS = ["Show me Bluetooth speakers", "Find a coffee machine for a small kitchen", "I need a black desk under 120 cm wide", "What does thread count mean?"];
 const KEY = "specora-shoppie";
 const KEPT = 24;
+const THESE = /\b(?:these|those|both|them)\b/i;
 
 function readTurns(): Turn[] {
   if (typeof window === "undefined") return [];
@@ -30,21 +32,27 @@ function readTurns(): Turn[] {
   }
 }
 
-/** Next questions that fit what is on the table. Each is one the assistant can answer. */
+/** Next questions that fit what is on the table. Each is one the assistant can answer from what these products list. */
 function nextQuestions({ state, total }: Pick<Shopping, "state" | "total">, last: ChatResponse | null): string[] {
   const shown = state.last_results.length;
+  const facts = new Set(last?.products.flatMap((product) => product.highlights.filter((item) => item.listed).map((item) => item.key)));
+  const priced = last?.products.some((product) => product.price !== null) ?? false;
+  const phones = facts.has("battery_mah");
   return [
-    last?.intent === "compare" && "What does refresh rate mean?",
     last?.intent !== "compare" && shown > 1 && "Compare the first two",
-    shown > 1 && !(last?.intent === "compare" && last.reply.claims.length === 1) && "Which one has the better battery?",
-    last?.intent === "product_question" && "Show me alternatives to this phone",
-    !state.constraints.in_stock && total > 1 && "Only in stock",
-    state.sort_by !== "price_low" && total > 1 && "Show cheaper alternatives",
+    last?.intent === "product_question" && "Show me something similar",
+    shown > 1 && (phones || facts.has("battery_hours")) && !(last?.intent === "compare" && last.reply.claims.length === 1) && "Which one has the better battery?",
+    last?.intent === "compare" && phones && "What does refresh rate mean?",
+    phones && !state.constraints.in_stock && total > 1 && "Only in stock",
+    priced && state.sort_by !== "price_low" && total > 1 && "Show cheaper alternatives",
+    total > 1 && state.sort_by !== "weight_low" && facts.has("weight_kg") && "Lightest first",
+    total > 1 && state.sort_by !== "capacity_high" && facts.has("capacity_l") && "Largest capacity first",
+    total > 1 && state.sort_by !== "width_low" && facts.has("width_cm") && "Narrowest first",
   ].filter((item): item is string => Boolean(item)).slice(0, 3);
 }
 
 export function Shoppie() {
-  const { assistantOpen, setAssistantOpen, askerRef, shopping, setShopping } = useShop();
+  const { assistantOpen, setAssistantOpen, askerRef, compare, shopping, setShopping } = useShop();
   const router = useRouter();
   const path = usePathname();
   // Nothing here is rendered until the panel is opened, so reading storage at once is safe.
@@ -85,6 +93,9 @@ export function Shoppie() {
     const asked = message.trim();
     if (!asked || busy) return;
     const before = (!fresh && shopping?.state) || EMPTY_STATE;
+    // "These two" means the ones being compared, or the one whose page is open.
+    const page = /^\/products\/([^/]+)/.exec(path)?.[1];
+    const focus = page ? [decodeURIComponent(page)] : THESE.test(asked) || path === "/compare" ? compare.map((item) => item.id) : [];
     const controller = new AbortController();
     request.current = controller;
     const add = (turn: Omit<Extract<Turn, { from: "shoppie" }>, "id"> | Omit<Extract<Turn, { from: "failure" }>, "id">) =>
@@ -97,7 +108,7 @@ export function Shoppie() {
       return [...kept, { id: (all.at(-1)?.id ?? 0) + 1, from: "shopper", text: asked }];
     });
     try {
-      const reply = await api.chat(asked, before, controller.signal);
+      const reply = await api.chat(asked, before, focus, controller.signal);
       const moved = stateKey(reply.state) !== stateKey(before) || fresh;
       const searched = reply.intent === "search" || reply.intent === "reset";
       add({ from: "shoppie", reply });
@@ -161,12 +172,12 @@ export function Shoppie() {
         )}
       </header>
       <div ref={log} role="log" aria-live="polite" tabIndex={0} aria-label="Conversation" className="flex-1 space-y-7 overflow-y-auto overscroll-contain px-6 py-6 -outline-offset-2">
-        {turns.length === 0 && <p className="max-w-[30ch] font-serif text-[1.375rem] leading-snug">What should your next phone do well? Start anywhere.</p>}
+        {turns.length === 0 && <p className="max-w-[30ch] font-serif text-[1.375rem] leading-snug">What are you looking for? Start anywhere.</p>}
         {turns.map((turn) =>
           turn.from === "shopper" ? (
             <p key={turn.id} data-question className="border-l border-forest pl-3.5 font-medium">{turn.text}</p>
           ) : turn.from === "shoppie" ? (
-            <Reply key={turn.id} reply={turn.reply} onLeave={leave} />
+            <Reply key={turn.id} reply={turn.reply} onLeave={leave} onAsk={turn === last && !busy && !outdated ? (message) => void ask(message) : undefined} />
           ) : (
             <div key={turn.id} role="alert">
               <p>{turn.text}</p>
@@ -177,7 +188,7 @@ export function Shoppie() {
         {busy && <p className="animate-pulse text-charcoal">Checking the catalogue…</p>}
         {outdated && (
           <p className="bg-moss px-3.5 py-2.5 text-sm">
-            Your requirements changed after that answer. {now.total} {now.total === 1 ? "phone fits" : "phones fit"} now, and I&rsquo;ll answer from those.
+            Your requirements changed after that answer. {countOf(now.total)} {now.total === 1 ? "fits" : "fit"} now, and I&rsquo;ll answer from those.
           </p>
         )}
         {suggestions.length > 0 && (
@@ -198,7 +209,7 @@ export function Shoppie() {
         className="m-4 flex items-center rounded-[2px] border border-grey bg-white/55 pr-1.5 transition-colors focus-within:border-ink focus-within:bg-white"
       >
         <label htmlFor="shoppie-message" className="sr-only">Message to Shoppie</label>
-        <input ref={input} id="shoppie-message" className="h-13 min-w-0 flex-1 bg-transparent px-4 text-base outline-none placeholder:text-charcoal sm:text-[0.9375rem]" maxLength={500} autoComplete="off" value={text} onChange={(event) => setText(event.target.value)} placeholder="Under ₹30,000 with 8GB RAM" />
+        <input ref={input} id="shoppie-message" className="h-13 min-w-0 flex-1 bg-transparent px-4 text-base outline-none placeholder:text-charcoal sm:text-[0.9375rem]" maxLength={500} autoComplete="off" value={text} onChange={(event) => setText(event.target.value)} placeholder="A desk under 120 cm wide" />
         <button type="submit" aria-label="Send" className="inline-flex size-10 items-center justify-center rounded-[2px] bg-ink text-white transition-colors not-disabled:hover:bg-forest disabled:cursor-not-allowed disabled:bg-transparent disabled:text-grey" disabled={busy || !text.trim()}><ArrowIcon /></button>
       </form>
     </section>

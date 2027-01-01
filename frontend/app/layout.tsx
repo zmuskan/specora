@@ -15,8 +15,8 @@ import { fontVariables } from "@/lib/fonts";
 import { load } from "@/lib/server-api";
 
 export const metadata: Metadata = {
-  title: { default: "Specora: a phone that feels right", template: "%s | Specora" },
-  description: "Tell us what matters. Explore the details. Find the phone that fits.",
+  title: { default: "Specora: things that feel right", template: "%s | Specora" },
+  description: "Tell us what matters. Explore the details. Find the one that fits.",
 };
 
 export const dynamic = "force-dynamic";

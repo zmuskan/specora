@@ -10,7 +10,7 @@ from PIL import Image
 SOURCE = Path(sys.argv[1])
 ASSETS = Path(__file__).parent.parent / "cinema"
 PUBLIC = ASSETS.parent.parent / "public" / "cinema"
-FLOOR = {"wide": (0.80, 0.86), "tall": (0.86, 0.915)}  # where the floor in front of the phone takes over from the wall
+FLOOR = {"wide": (0.80, 0.86), "tall": (0.86, 0.915)}  # where the floor in front of the chair takes over from the wall
 
 
 def smooth(x):
@@ -19,15 +19,15 @@ def smooth(x):
 
 
 def cut_out(name: str, shape: str) -> Image.Image:
-    """The phone with the floor it is reflected in, so lettering can sit between it and the wall."""
+    """The chair with the floor it is reflected in, so lettering can sit between it and the wall."""
     picture = np.asarray(Image.open(SOURCE / f"{name}.png").convert("RGB"))
-    phone = np.asarray(Image.open(SOURCE / f"{name}-mask.png"))[..., 3] / 255
-    height, width = phone.shape
+    chair = np.asarray(Image.open(SOURCE / f"{name}-mask.png"))[..., 3] / 255
+    height, width = chair.shape
     y = (np.arange(height) / height)[:, None]
     x = (np.arange(width) / width)[None, :]
     start, end = FLOOR[shape]
     floor = smooth((y - start) / (end - start)) * smooth(np.minimum(x, 1 - x) / 0.12)
-    alpha = np.maximum(phone, floor)
+    alpha = np.maximum(chair, floor)
     return Image.fromarray(np.dstack([picture, (alpha * 255).round()]).astype("uint8"), "RGBA")
 
 
@@ -40,7 +40,7 @@ def save(image: Image.Image, path: Path, quality: int) -> int:
 total = 0
 for shape in ("wide", "tall"):
     save(Image.open(SOURCE / f"{shape}-plate.png"), ASSETS / f"{shape}-plate.webp", 90)
-    save(cut_out(f"{shape}-move-00", shape), ASSETS / f"{shape}-phone.webp", 92)
+    save(cut_out(f"{shape}-move-00", shape), ASSETS / f"{shape}-subject.webp", 92)
     for frame in sorted(SOURCE.glob(f"{shape}-move-??.png")):
         total += save(Image.open(frame), PUBLIC / shape / f"{frame.stem[-7:]}.webp", 90)
 for frame in sorted(SOURCE.glob("wide-tilt-??.png")):

@@ -28,8 +28,8 @@ function soften(image: ImageBitmap, sheet: HTMLCanvasElement): HTMLCanvasElement
 }
 
 /**
- * Draws the camera's move and the phone's slight turn on one canvas above the still hero.
- * Nothing is fetched until someone points at the phone or asks to look closer.
+ * Draws the camera's move and the chair's slight turn on one canvas above the still hero.
+ * Nothing is fetched until someone points at the chair or asks to look closer.
  */
 export function useCameraTour() {
   const root = useRef<HTMLElement>(null);
@@ -156,7 +156,7 @@ export function useCameraTour() {
     }
   }, [draw, fetchPictures]);
 
-  /** Moves to a stop. HOME, one past the last, returns to the whole phone. */
+  /** Moves to a stop. HOME, one past the last, returns to the whole chair. */
   const goTo = useCallback(async (to: number) => {
     const target = Math.min(Math.max(to, 0), HOME);
     const now = live.current;

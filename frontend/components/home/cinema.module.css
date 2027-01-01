@@ -1,4 +1,4 @@
-/* The dark hero. Three layers share one stage: the empty studio, the lettering, and the phone in
+/* The dark hero. Three layers share one stage: the empty studio, the lettering, and the chair in
    front of it. Everything inside the stage is measured in stage widths, so they always line up. */
 .room {
   container: room / inline-size;
@@ -55,7 +55,7 @@
 .canvas {
   pointer-events: none;
 }
-.cinema[data-turned] .phone {
+.cinema[data-turned] .subject {
   opacity: 0;
 }
 .type {
@@ -233,7 +233,7 @@
   }
 }
 
-/* On very wide screens the phone and close-ups stop short of the right edge and fade into the studio, which fills the width. */
+/* On very wide screens the chair and close-ups stop short of the right edge and fade into the studio, which fills the width. */
 @media (min-aspect-ratio: 2/1) and (min-width: 64rem) {
   .stage {
     mask-image: linear-gradient(to right, #000 84%, transparent);

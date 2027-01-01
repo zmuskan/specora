@@ -31,7 +31,7 @@ export function CheckoutView() {
       <MessagePanel title={problem.empty ? "Nothing to preview" : "We couldn't load the preview"}
         actions={
           problem.empty
-            ? <Link href="/search" className="button-primary">Browse phones</Link>
+            ? <Link href="/search" className="button-primary">Browse products</Link>
             : <><button type="button" className="button-primary" onClick={() => void reload()}>Try again</button><Link href="/cart" className="button-quiet">Back to cart</Link></>
         }>
         {problem.message}

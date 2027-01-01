@@ -11,6 +11,7 @@ export type Category = Schemas["Category"];
 export type ChatResponse = Omit<Schemas["ChatResponse"], "state"> & { state: ShoppingState };
 export type CheckoutPreview = Schemas["CheckoutPreview"];
 export type CompareResponse = Schemas["CompareResponse"];
+export type Facet = Schemas["Facet"];
 export type FilterOptions = Schemas["FilterOptions"];
 export type FilterStep = Schemas["FilterStepItem"];
 export type GroundedAnswer = Schemas["GroundedAnswer"];

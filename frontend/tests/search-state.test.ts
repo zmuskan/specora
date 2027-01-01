@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { activeChips, EMPTY_STATE, readSearchParams, stateToParams, withConstraint } from "@/lib/search-state";
+import { activeChips, EMPTY_STATE, readSearchParams, stateToParams, withAttribute, withConstraint } from "@/lib/search-state";
 import type { FilterStep } from "@/types/api";
 
 const state = {
@@ -24,6 +24,12 @@ describe("search state in the address", () => {
   it("drops unknown and empty parameters from a hand-edited link", () => {
     const params = readSearchParams({ q: "phone", utm_source: "x", min_ram_gb: "", brands_include: ["A", "B"] });
     expect(params.toString()).toBe("q=phone&brands_include=A&brands_include=B");
+  });
+
+  it("removes one category fact without touching the others", () => {
+    const desk = withAttribute(withAttribute(EMPTY_STATE, "width_cm", "<=120"), "colour", "Black");
+    const [width] = activeChips(desk, [{ key: "width_cm", label: "Width: up to 120 cm" } as FilterStep]);
+    expect(new URLSearchParams(width!.href.split("?")[1]).getAll("attributes")).toEqual(["colour:Black"]);
   });
 
   it("removes only the chosen filter when a chip is pressed", () => {

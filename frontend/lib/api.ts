@@ -24,7 +24,7 @@ const SHAPES: Record<string, Shape> = {
   "/chat": { reply: "object", state: "object", products: "list" },
   "/catalogue": { products: "number" },
   "/categories": "list",
-  "/filters": { brands: "list", ram_gb: "list", storage_gb: "list" },
+  "/filters": { brands: "list", facets: "list", ram_gb: "list", storage_gb: "list" },
   "/products": { items: "list", total: "number" },
   "/products/{id}": { specifications: "list", highlights: "list", related: "list" },
   "/search": { items: "list", state: "object", filters: "list", total: "number" },
@@ -85,9 +85,9 @@ export const api = {
     send<Cart>("PATCH", `/cart/items/${itemId}`, { body: { quantity }, route: "/cart" }),
   removeFromCart: (itemId: number) => send<Cart>("DELETE", `/cart/items/${itemId}`, { route: "/cart" }),
   checkoutPreview: () => send<CheckoutPreview>("POST", "/checkout/preview"),
-  /** Longer than the rest, because an optional language model may be part of the answer. */
-  chat: (message: string, state: ShoppingState, signal?: AbortSignal) =>
-    send<ChatResponse>("POST", "/chat", { body: { message, state }, signal, seconds: 32 }),
+  /** `focus` is what "these two" means: the products on screen. Longer than the rest, because an optional language model may be part of the answer. */
+  chat: (message: string, state: ShoppingState, focus: string[], signal?: AbortSignal) =>
+    send<ChatResponse>("POST", "/chat", { body: { message, state, focus }, signal, seconds: 32 }),
 };
 
 export type ServerData = {

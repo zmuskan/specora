@@ -66,14 +66,14 @@ export function Header(props: ShopLinksData) {
           <button type="button" aria-expanded={panel === "discover"} aria-controls="discover-panel" onClick={(event) => toggle("discover", event.currentTarget)} className={ITEM}>
             Discover <ChevronIcon className={`size-3.5 transition-transform ${panel === "discover" ? "rotate-180" : ""}`} />
           </button>
-          <Link href="/search" aria-current={path === "/search" ? "page" : undefined} className={ITEM}>All phones</Link>
+          <Link href="/search" aria-current={path === "/search" ? "page" : undefined} className={ITEM}>Everything</Link>
           <Link href={compareHref(compare)} aria-current={path === "/compare" ? "page" : undefined} className={ITEM}>
             Compare{compare.length > 0 && <span key={compare.length} data-testid="compare-count" className="tick tabular-nums text-forest in-[.on-dark]:text-white">{compare.length}</span>}
           </Link>
         </nav>
         <div className="ml-auto flex items-center gap-3.5 lg:gap-7">
           <button
-            type="button" aria-label="Search phones" aria-expanded={panel === "search"} aria-controls="search-panel"
+            type="button" aria-label="Search products" aria-expanded={panel === "search"} aria-controls="search-panel"
             onClick={(event) => toggle("search", event.currentTarget)} className="inline-flex size-11 items-center justify-center transition-colors hover:text-forest in-[.on-dark]:hover:text-white -mr-3"
           >
             {panel === "search" ? <CloseIcon /> : <SearchIcon />}
@@ -87,7 +87,7 @@ export function Header(props: ShopLinksData) {
       </div>
       {panel === "discover" && (
         <div id="discover-panel" className="drop-in absolute inset-x-0 top-full max-h-[calc(100dvh-7rem)] overflow-y-auto border-y border-hairline bg-porcelain">
-          <nav aria-label="Discover" className="page grid gap-x-16 gap-y-8 pb-14 pt-9 lg:grid-cols-3"><ShopLinks {...props} onChoose={close} /></nav>
+          <nav aria-label="Discover" className="page pb-6 pt-9 lg:columns-4 lg:gap-x-12"><ShopLinks {...props} onChoose={close} /></nav>
         </div>
       )}
       {panel === "search" && (

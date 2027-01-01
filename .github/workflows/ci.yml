@@ -50,12 +50,13 @@ jobs:
           npm run typecheck
           npm test
           npm run build
-      - name: Start the API with the demonstration catalogue
+      - name: Start the API with the sample of real records and the made-up phones
         working-directory: backend
         env: { RATE_LIMIT_PER_MINUTE: "5000" }
         run: |
           uv sync --frozen
           uv run alembic upgrade head
+          uv run python -m scripts.import_abo --sample
           uv run python -m scripts.create_demo_catalogue
           uv run python -m scripts.import_catalogue ../data/demo-catalogue.xlsx --source demonstration
           # Not "uv run": it holds the cache lock while the server runs, and the cleanup step needs it.

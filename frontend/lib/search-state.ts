@@ -7,7 +7,7 @@ export const EMPTY_STATE: ShoppingState = {
     max_price: null, min_price: null, min_ram_gb: null, min_storage_gb: null, min_battery_mah: null,
     min_refresh_rate: null, min_main_camera_mp: null, max_weight_g: null, supports_5g: null,
     supports_nfc: null, wireless_charging: null, dual_sim: null, water_resistance: null,
-    in_stock: null, brands_include: [], brands_exclude: [],
+    in_stock: null, brands_include: [], brands_exclude: [], categories: [], kinds: [], attributes: {},
   },
   preferences: [],
   sort_by: "recommended",
@@ -17,7 +17,7 @@ export const EMPTY_STATE: ShoppingState = {
 
 export const PREFERENCE_LABELS: Record<ShoppingState["preferences"][number], string> = {
   battery: "Battery", camera: "Camera", performance: "Performance", display: "Display",
-  lightweight: "Light weight",
+  lightweight: "Light weight", compact: "Small size",
 };
 
 /**
@@ -30,6 +30,7 @@ export function stateToParams(state: ShoppingState): URLSearchParams {
   params.set("interpret", "false");
   for (const [key, value] of Object.entries(state.constraints)) {
     if (Array.isArray(value)) value.forEach((item) => params.append(key, item));
+    else if (value !== null && typeof value === "object") Object.entries(value).forEach(([name, text]) => params.append(key, `${name}:${text}`));
     else if (value !== null && value !== undefined) params.set(key, String(value));
   }
   state.preferences.forEach((item) => params.append("preferences", item));
@@ -44,7 +45,7 @@ export function searchHref(state: ShoppingState, asked?: string | null): string 
   return `/search?${params}`;
 }
 
-/** Same for two states that ask for the same phones in the same order. */
+/** Same for two states that ask for the same products in the same order. */
 export const stateKey = (state: ShoppingState) => stateToParams(state).toString();
 
 export function withConstraint<K extends ConstraintKey>(
@@ -55,14 +56,22 @@ export function withConstraint<K extends ConstraintKey>(
 
 export const brandHref = (name: string) => searchHref(withConstraint(EMPTY_STATE, "brands_include", [name]));
 
-export const categoryHref = (category: Pick<Category, "constraints">) =>
-  searchHref({
-    ...EMPTY_STATE,
-    constraints: { ...EMPTY_STATE.constraints, ...(category.constraints as Partial<Constraints>) },
-  });
+export const categoryHref = ({ key }: Pick<Category, "key">) => searchHref(withConstraint(EMPTY_STATE, "categories", [key]));
 
-export const withoutConstraint = (state: ShoppingState, key: ConstraintKey) =>
-  withConstraint(state, key, EMPTY_STATE.constraints[key]);
+export const kindHref = (key: string) => searchHref(withConstraint(EMPTY_STATE, "kinds", [key]));
+
+/** One fact a category lists, such as "power_w" with ">=1500" or "colour" with "Black|White". Null clears it. */
+export function withAttribute(state: ShoppingState, key: string, value: string | null): ShoppingState {
+  const others = { ...state.constraints.attributes };
+  delete others[key];
+  return withConstraint(state, "attributes", value ? { ...others, [key]: value } : others);
+}
+
+/** Without one requirement, named as the API names it: a field of its own or a category's attribute. */
+export const withoutRequirement = (state: ShoppingState, key: string) =>
+  key in EMPTY_STATE.constraints
+    ? withConstraint(state, key as ConstraintKey, EMPTY_STATE.constraints[key as ConstraintKey])
+    : withAttribute(state, key, null);
 
 export type Chip = { id: string; label: string; href: string };
 
@@ -71,7 +80,7 @@ export function activeChips(state: ShoppingState, filters: FilterStep[], asked?:
   const chips: Chip[] = filters.map((filter) => ({
     id: filter.key,
     label: filter.label,
-    href: searchHref(withoutConstraint(state, filter.key as ConstraintKey), asked),
+    href: searchHref(withoutRequirement(state, filter.key), asked),
   }));
   for (const preference of state.preferences) {
     chips.push({
