@@ -1,0 +1,8 @@
+import type { ProductCard } from "@/types/api";
+
+const TEXT = { in_stock: "In stock", out_of_stock: "Out of stock", unknown: "Stock not listed" };
+
+export function Stock({ availability }: { availability: ProductCard["availability"] }) {
+  const tone = availability === "in_stock" ? "text-brand" : availability === "out_of_stock" ? "text-alert" : "text-muted";
+  return <span className={`text-sm font-semibold ${tone}`}>{TEXT[availability]}</span>;
+}

@@ -1,0 +1,66 @@
+@import "tailwindcss";
+
+@theme {
+  --color-paper: #f4f5f2;
+  --color-card: #ffffff;
+  --color-ink: #18211d;
+  --color-muted: #59635d;
+  --color-line: #dadfd9;
+  --color-brand: #0e5a47;
+  --color-brand-dark: #0a4335;
+  --color-tint: #e5efea;
+  --color-label: #ffd24a;
+  --color-alert: #a3341f;
+  --font-sans: "Archivo Variable", system-ui, sans-serif;
+  --breakpoint-xs: 26rem;
+}
+
+@layer base {
+  html {
+    font-stretch: 100%;
+    scroll-padding-top: 6rem;
+  }
+  body {
+    @apply bg-paper text-ink antialiased;
+  }
+  h1, h2, h3 {
+    font-stretch: 88%;
+    letter-spacing: -0.012em;
+    text-wrap: balance;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-brand;
+  }
+  button:not(:disabled), select, summary {
+    cursor: pointer;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+@layer components {
+  /* Prices look like the yellow shelf labels in a shop. */
+  .shelf-label {
+    @apply inline-block bg-label px-2 py-0.5 font-bold tabular-nums;
+    font-stretch: 84%;
+  }
+  .button-primary {
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-md px-4 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-55 bg-brand text-white not-disabled:hover:bg-brand-dark;
+  }
+  .button-quiet {
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-md px-4 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-55 border border-line bg-card not-disabled:hover:border-brand not-disabled:hover:text-brand;
+  }
+  .text-link {
+    @apply font-semibold text-brand underline decoration-1 underline-offset-4 hover:decoration-2;
+  }
+  .field {
+    @apply min-h-11 w-full rounded-md border border-[#87918b] bg-card px-3 text-base sm:text-sm;
+  }
+  .page {
+    @apply mx-auto w-full max-w-7xl px-4 sm:px-6;
+  }
+}

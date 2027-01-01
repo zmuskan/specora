@@ -47,6 +47,15 @@ CAVEATS = {
     "battery": "Capacity is not running time.",
     "camera": "Megapixels do not show photo quality, so they did not affect the order.",
 }
+
+
+def _requirement(label: str, value: str) -> str:
+    """One met requirement in words: "has 5G", or "RAM 8 GB"."""
+    if value in ("Yes", "No"):
+        return f"{'has' if value == 'Yes' else 'does not have'} {label}"
+    return f"{label} {value}"
+
+
 # For comparison: which direction is usually wanted, and how to say it.
 DIRECTIONS = {
     "price": (min, "has the lowest price"),
@@ -78,7 +87,7 @@ def recommendation_claims(
     )
     if required:
         facts = [evidence.fact(product, key, documents) for key in required]
-        listing = ", ".join(f"{f.label} {f.value}" for f in facts)
+        listing = ", ".join(_requirement(f.label, f.value) for f in facts)
         claims.append(Claim(f"Meets your requirements: {listing}.", tuple(f.id for f in facts)))
     for preference in state.preferences:
         fact = evidence.fact(product, PREFERENCE_FIELDS[preference], documents)
