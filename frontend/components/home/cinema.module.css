@@ -1,0 +1,246 @@
+/* The dark hero. Three layers share one stage: the empty studio, the lettering, and the phone in
+   front of it. Everything inside the stage is measured in stage widths, so they always line up. */
+.room {
+  container: room / inline-size;
+  /* The picture runs up behind the header. */
+  margin-top: calc(-3.5rem - 1px);
+}
+.cinema {
+  position: relative;
+  overflow: hidden;
+  background: var(--color-night);
+  color: var(--color-porcelain);
+}
+.art {
+  position: relative;
+  overflow: hidden;
+  cursor: grab;
+  touch-action: pan-y;
+  user-select: none;
+}
+.art:active {
+  cursor: grabbing;
+}
+.stage {
+  position: relative;
+  container: stage / inline-size;
+  aspect-ratio: 4 / 5;
+}
+/* Close up, the picture can be bright behind the navigation and the controls. */
+.art::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  opacity: var(--closer, 0);
+  background: linear-gradient(rgb(13 9 7 / 0.6), transparent 7rem calc(100% - 13rem), rgb(13 9 7 / 0.72));
+}
+/* The picture dissolves into the page's own dark below it. */
+.art::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 18%;
+  pointer-events: none;
+  background: linear-gradient(transparent, var(--color-night));
+}
+.layer,
+.canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.canvas {
+  pointer-events: none;
+}
+.cinema[data-turned] .phone {
+  opacity: 0;
+}
+.type {
+  position: absolute;
+  inset: 0;
+  font-family: var(--font-serif);
+  font-size: 24.5cqw;
+  line-height: 1;
+  letter-spacing: -0.045em;
+  white-space: nowrap;
+  color: #cdbfab;
+}
+.type span {
+  position: absolute;
+  left: 4.5cqw;
+  top: 15cqw;
+}
+.type span + span {
+  left: 26cqw;
+  top: 36cqw;
+  font-style: italic;
+}
+.headline {
+  margin-top: 0.75rem;
+  font-family: var(--font-serif);
+  font-size: clamp(1.625rem, 1.3rem + 1.1vw, 2.375rem);
+  line-height: 1.12;
+  letter-spacing: -0.014em;
+}
+.headline em {
+  display: block;
+}
+.copy {
+  position: relative;
+  padding: 1.25rem 1.25rem 2.5rem;
+}
+.open,
+.controls {
+  position: absolute;
+  z-index: 2;
+  transition: opacity 300ms var(--ease-settle);
+}
+/* On a phone both sit at the foot of the picture. */
+.open {
+  left: 1.25rem;
+  top: calc(125cqw - 6.25rem);
+  max-width: 9.5rem;
+}
+.controls {
+  left: 0;
+  right: 0;
+  top: calc(125cqw - 8.5rem);
+  display: grid;
+  gap: 0.75rem;
+  padding: 2rem 1.25rem 0;
+}
+.controls[inert],
+.open[inert] {
+  /* Only hiding waits for the fade. What appears can take keyboard focus at once. */
+  transition: opacity 300ms var(--ease-settle), visibility 300ms;
+  opacity: 0;
+  visibility: hidden;
+}
+.steps {
+  display: flex;
+  flex: 1;
+  gap: 0.375rem;
+  position: relative;
+}
+.steps li {
+  flex: 1;
+}
+.steps button {
+  width: 100%;
+  min-height: 2.75rem;
+  font-size: 0.8125rem;
+  color: rgb(246 244 239 / 0.8);
+  transition: color 220ms;
+}
+.steps button:hover,
+.steps button[aria-current] {
+  color: #fff;
+}
+.steps button[aria-current] {
+  font-weight: 600;
+}
+/* How far the camera has travelled, moving with the finger. */
+.steps::before,
+.steps::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 1px;
+  background: rgb(255 255 255 / 0.3);
+}
+.steps::after {
+  background: #fff;
+  transform-origin: left;
+  transform: scaleX(calc(0.125 + var(--along, 0) * 0.875));
+}
+
+@container room (min-width: 40rem) {
+  .stage {
+    aspect-ratio: 16 / 9;
+  }
+  .type {
+    font-size: 15.2cqw;
+  }
+  .type span {
+    left: 4cqw;
+    top: 11cqw;
+  }
+  .type span + span {
+    left: 73.5cqw;
+    top: 11cqw;
+  }
+  .copy {
+    padding: 1.75rem 2rem 3.5rem;
+  }
+  .open {
+    left: auto;
+    right: 2rem;
+    top: calc(56.25cqw - 7rem);
+    text-align: right;
+  }
+  .controls {
+    top: calc(56.25cqw - 6.5rem);
+    grid-template-columns: 1fr minmax(0, 24rem);
+    align-items: end;
+    padding-inline: 2rem;
+  }
+}
+
+/* From here the words sit on the picture, and make way for it while the camera moves in. */
+@container room (min-width: 60rem) {
+  .cinema {
+    --tall: max(34rem, min(56.25cqw, 100dvh - 2.25rem));
+    height: var(--tall);
+  }
+  .art {
+    position: absolute;
+    inset: 0;
+  }
+  .art::after {
+    content: none;
+  }
+  .stage {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: clamp(calc(var(--tall) * 16 / 9), 100%, calc(var(--tall) * 2));
+  }
+  .copy {
+    position: absolute;
+    left: 4cqw;
+    bottom: clamp(1.5rem, 3cqw, 3.5rem);
+    width: min(38rem, 47cqw);
+    padding: 0;
+    opacity: calc(1 - var(--closer, 0));
+  }
+  .cinema[data-touring] .copy {
+    visibility: hidden;
+  }
+  .open {
+    top: auto;
+    max-width: none;
+    right: 4cqw;
+    bottom: clamp(1.75rem, 3cqw, 3.5rem);
+  }
+  .controls {
+    top: auto;
+    bottom: clamp(1.75rem, 3cqw, 3.5rem);
+    grid-template-columns: 1fr 30rem;
+    padding: 0 4cqw;
+  }
+}
+
+/* On very wide screens the phone and close-ups stop short of the right edge and fade into the studio, which fills the width. */
+@media (min-aspect-ratio: 2/1) and (min-width: 64rem) {
+  .stage {
+    mask-image: linear-gradient(to right, #000 84%, transparent);
+  }
+}
+@media (min-width: 64rem) {
+  .room {
+    margin-top: calc(-4.5rem - 1px);
+  }
+}

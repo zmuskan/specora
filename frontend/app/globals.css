@@ -16,6 +16,7 @@
   --color-olive: #858675;     /* small marks only */
   --color-moss: #e8e9e1;      /* selected surfaces */
   --color-studio: #171916;    /* dark product staging */
+  --color-night: #0d0907;     /* the home page picture, where it ends */
   --color-alert: #8c3a26;
 
   --font-sans: var(--font-rupee), var(--font-manrope), system-ui, sans-serif;

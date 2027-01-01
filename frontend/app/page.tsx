@@ -1,7 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
 
-import hero from "@/assets/scenes/hero.webp";
 import studio from "@/assets/scenes/studio.webp";
 import trio from "@/assets/scenes/trio.webp";
 import { OpenShoppie } from "@/components/assistant/open-shoppie";
@@ -9,11 +8,10 @@ import { ArrowIcon } from "@/components/common/icons";
 import { MessagePanel } from "@/components/common/message-panel";
 import { MoreLink, SectionHeading } from "@/components/common/section-heading";
 import { TryAgain } from "@/components/common/try-again";
+import { Hero } from "@/components/home/hero";
 import { ProductCard } from "@/components/products/product-card";
 import { ILLUSTRATION_NOTE } from "@/components/products/product-image";
 import { RecentlyViewed } from "@/components/products/recently-viewed";
-import { SearchField } from "@/components/search/search-field";
-import { SearchShortcuts } from "@/components/search/search-shortcuts";
 import { categoryHref, EMPTY_STATE, searchHref } from "@/lib/search-state";
 import { load } from "@/lib/server-api";
 import type { Category, ProductCard as Product, SortBy } from "@/types/api";
@@ -42,27 +40,6 @@ function pickFeatured(shelves: Product[][]): { product: Product; reason: string 
     seen.add(product.id);
     return [{ product, reason: SHELVES[index]!.reason }];
   }).slice(0, FEATURED);
-}
-
-function Hero() {
-  return (
-    <section className="grid lg:min-h-[min(46rem,calc(100dvh-7rem))] lg:grid-cols-2 2xl:min-h-[min(54rem,calc(100dvh-7rem))]">
-      <div className="flex items-center px-5 pb-10 pt-12 sm:px-8 sm:py-16 lg:px-12 2xl:pl-[max(4rem,calc((100vw-90rem)/2+4rem))] 2xl:pr-16">
-        <div className="w-full max-w-[38rem]">
-          <p className="label">The smarter way to choose</p>
-          <h1 className="display mt-6">
-            A phone that feels right. <em className="block">A choice that makes sense.</em>
-          </h1>
-          <p className="mt-6 text-[1.0625rem] text-charcoal">Tell us what matters. Explore the details. Find the phone that fits.</p>
-          <div className="mt-9"><SearchField id="home-search" large /></div>
-          <div className="mt-2.5"><SearchShortcuts /></div>
-        </div>
-      </div>
-      <div className="fit fit-shown relative aspect-square overflow-hidden bg-paper sm:aspect-[8/7] [--fit-arm:1.5rem] [--fit-color:var(--color-charcoal)] [--fit-rest:1.25rem] lg:aspect-auto lg:[--fit-rest:2rem]">
-        <Image src={hero} alt="Illustration of two unbranded phones on stone blocks in window light" fill priority placeholder="blur" sizes="(min-width: 64rem) 50vw, 100vw" className="object-cover object-[50%_50%] lg:object-[50%_58%]" />
-      </div>
-    </section>
-  );
 }
 
 function Discovery({ categories }: { categories: Category[] }) {

@@ -4,6 +4,8 @@ const config: NextConfig = {
   output: "standalone",
   outputFileTracingRoot: __dirname,
   poweredByHeader: false,
+  // 90 keeps the dark opening picture free of banding.
+  images: { qualities: [75, 90] },
   async headers() {
     return [
       {
