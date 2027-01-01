@@ -24,10 +24,10 @@ export function CompareTable({ data }: { data: CompareResponse }) {
         Show only what differs
       </label>
       <div className="mt-2 overflow-x-auto border border-line bg-card" tabIndex={0} role="region" aria-label="Comparison table">
-        <table className="w-full min-w-[34rem] border-collapse text-left">
+        <table className={`w-full border-collapse text-left ${data.products.length > 2 ? "min-w-[30rem]" : ""}`}>
           <thead>
             <tr className="border-b-2 border-ink align-top">
-              <td className="w-32 p-3 sm:w-48 sm:p-4" />
+              <td className="sticky left-0 w-28 bg-card p-3 sm:w-48 sm:p-4" />
               {data.products.map((product) => (
                 <th key={product.id} scope="col" className="p-3 sm:p-4">
                   <Link href={`/products/${product.id}`} className="text-lg font-bold leading-tight [font-stretch:88%] hover:text-brand hover:underline">{product.title}</Link>
@@ -38,7 +38,7 @@ export function CompareTable({ data }: { data: CompareResponse }) {
           <tbody>
             {rows.map((row) => (
               <tr key={row.key} className="border-b border-line">
-                <th scope="row" className="p-3 text-sm font-normal text-muted sm:px-4">{row.label}</th>
+                <th scope="row" className="sticky left-0 bg-card p-3 text-sm font-normal text-muted sm:px-4">{row.label}</th>
                 {row.values.map((value, index) => (
                   <td key={data.products[index]?.id} className={`p-3 tabular-nums sm:px-4 ${value === "Not listed" ? "text-muted" : row.differs ? "font-bold" : ""}`}>
                     {row.key === "price" && value !== "Not listed" ? <span className="shelf-label">{value}</span> : value}
@@ -47,8 +47,8 @@ export function CompareTable({ data }: { data: CompareResponse }) {
               </tr>
             ))}
             <tr>
-              <td />
-              {data.products.map((product) => <td key={product.id} className="p-3 sm:p-4"><ProductActions product={product} large /></td>)}
+              <td className="sticky left-0 bg-card" />
+              {data.products.map((product) => <td key={product.id} className="p-3 sm:p-4"><ProductActions product={product} cartOnly /></td>)}
             </tr>
           </tbody>
         </table>
