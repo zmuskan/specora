@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 
 import { MessagePanel } from "@/components/common/message-panel";
+import { Price } from "@/components/products/price";
+import { ProductImage } from "@/components/products/product-image";
 import { api, ApiError } from "@/lib/api";
 import type { CheckoutPreview } from "@/types/api";
 
@@ -28,32 +30,35 @@ export function CheckoutView() {
       </MessagePanel>
     );
   }
-  if (!preview) return <div role="status" aria-label="Loading the preview" className="h-48 animate-pulse border border-line bg-card" />;
+  if (!preview) return <div role="status" aria-label="Loading the preview" className="skeleton h-64" />;
 
   const included = preview.cart.items.filter((line) => line.purchasable);
   const left = preview.cart.items.filter((line) => !line.purchasable);
   return (
-    <div className="max-w-2xl">
-      <p className="bg-label px-5 py-4 font-semibold">{preview.notice}</p>
-      <div className="border border-t-0 border-line bg-card p-5 sm:p-6">
-        <h2 className="text-lg font-bold">What an order would include</h2>
+    <div className="grid items-start gap-x-16 gap-y-10 lg:grid-cols-12">
+      <aside aria-label="About this preview" className="lg:col-span-5 lg:max-w-sm">
+        <p className="font-serif text-2xl leading-snug tracking-[-0.01em]">{preview.notice}</p>
+        <p className="mt-4 text-charcoal">A working shop would ask for an address and payment here. This one has no seller or payment service behind it, so the preview ends with the total.</p>
+        <Link href="/cart" className="button-quiet mt-7">Back to cart</Link>
+      </aside>
+      <section aria-labelledby="order-summary" className="border-t border-ink/70 pt-5 lg:col-span-7">
+        <h2 id="order-summary" className="font-semibold">What an order would include</h2>
         <table className="mt-3 w-full text-left">
           <tbody>
             {included.map((line) => (
-              <tr key={line.id} className="border-b border-line">
-                <th scope="row" className="py-3 pr-3 font-normal">{line.product.title} <span className="text-muted">× {line.quantity}</span></th>
-                <td className="py-3 text-right font-semibold tabular-nums">{line.line_total_display}</td>
+              <tr key={line.id} className="border-b border-hairline">
+                <td className="w-16 py-4 sm:w-20"><div className="aspect-[4/5] bg-paper"><ProductImage product={line.product} sizes="5rem" decorative /></div></td>
+                <th scope="row" className="px-4 font-medium sm:px-6">{line.product.title} <span className="font-normal tabular-nums text-charcoal">× {line.quantity}</span></th>
+                <td className="text-right"><Price value={line.line_total_display} /></td>
               </tr>
             ))}
           </tbody>
           <tfoot>
-            <tr><th scope="row" className="pt-4 text-lg">Subtotal</th><td className="pt-4 text-right"><span className="shelf-label text-2xl">{preview.cart.subtotal_display}</span></td></tr>
+            <tr><th scope="row" colSpan={2} className="pt-6 font-normal text-charcoal">Subtotal</th><td className="pt-6 text-right"><Price value={preview.cart.subtotal_display} size="page" /></td></tr>
           </tfoot>
         </table>
-        {left.length > 0 && <p className="mt-4 text-sm text-alert">Left out: {left.map((line) => `${line.product.title} (${line.problem})`).join(" ")}</p>}
-        <p className="mt-5 text-sm text-muted">A real shop would ask for an address and payment here. This one has no payment service or seller connected, so the preview ends here.</p>
-        <Link href="/cart" className="button-quiet mt-5">Back to cart</Link>
-      </div>
+        {left.length > 0 && <p className="mt-5 text-sm text-alert">Left out: {left.map((line) => `${line.product.title} (${line.problem})`).join(" ")}</p>}
+      </section>
     </div>
   );
 }

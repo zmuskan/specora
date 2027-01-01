@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { CloseIcon } from "@/components/common/icons";
 import type { Chip } from "@/lib/search-state";
 
 export function ActiveFilters({ chips }: { chips: Chip[] }) {
@@ -8,17 +9,13 @@ export function ActiveFilters({ chips }: { chips: Chip[] }) {
     <ul aria-label="Active filters" className="flex flex-wrap items-center gap-2">
       {chips.map((chip) => (
         <li key={chip.id}>
-          <Link
-            href={chip.href}
-            aria-label={`Remove ${chip.label}`}
-            className="inline-flex min-h-9 items-center gap-2 rounded-sm border border-brand bg-tint px-2.5 text-sm font-medium text-brand-dark hover:bg-card"
-          >
+          <Link href={chip.href} aria-label={`Remove ${chip.label}`} className="inline-flex min-h-9 items-center gap-1.5 rounded-[2px] bg-moss pl-3 pr-2 text-sm text-forest transition-colors hover:bg-forest hover:text-white">
             {chip.label}
-            <span aria-hidden="true">×</span>
+            <CloseIcon className="size-3.5" />
           </Link>
         </li>
       ))}
-      <li><Link href="/search" className="text-link inline-flex min-h-9 items-center px-1 text-sm">Clear all</Link></li>
+      <li><Link href="/search" className="text-link inline-flex min-h-9 items-center px-2 text-sm">Clear all</Link></li>
     </ul>
   );
 }

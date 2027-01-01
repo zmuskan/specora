@@ -3,14 +3,18 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 
-import { ProductActions } from "@/components/products/product-actions";
+import { OpenShoppie } from "@/components/assistant/open-shoppie";
+import { SectionHeading } from "@/components/common/section-heading";
+import { Gallery } from "@/components/products/gallery";
+import { Price } from "@/components/products/price";
+import { AddToCart, CompareToggle } from "@/components/products/product-actions";
 import { ProductCard } from "@/components/products/product-card";
-import { ProductImage } from "@/components/products/product-image";
 import { RememberView } from "@/components/products/recently-viewed";
-import { Specifications, Standing } from "@/components/products/specifications";
+import { SpecRow } from "@/components/products/spec-row";
+import { Specifications, WhyThisPhone } from "@/components/products/specifications";
 import { Stock } from "@/components/products/stock";
 import { ApiError } from "@/lib/api";
-import { brandKey, modelName } from "@/lib/brand";
+import { modelName } from "@/lib/brand";
 import { brandHref } from "@/lib/search-state";
 import { load } from "@/lib/server-api";
 
@@ -29,60 +33,59 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: (await getProduct((await params).id)).title };
 }
 
+/** The catalogue's own feature list, as one sentence. */
+function featureLine(description: string | null | undefined): string | null {
+  const parts = description?.split(/\s*;\s*/).filter(Boolean) ?? [];
+  if (parts.length === 0) return null;
+  const last = parts.length > 1 ? ` and ${parts.at(-1)}` : "";
+  const text = (parts.length > 1 ? parts.slice(0, -1) : parts).join(", ") + last;
+  return `${text.charAt(0).toUpperCase()}${text.slice(1).replace(/\.$/, "")}.`;
+}
+
 export default async function ProductPage({ params }: Props) {
   const product = await getProduct((await params).id);
-  const features = product.description?.split(/\s*;\s*/).filter(Boolean) ?? [];
-  const lead = product.highlights.filter((spec) => ["ram_gb", "storage_gb", "battery_mah", "weight_g"].includes(spec.key));
+  const features = featureLine(product.description);
   return (
-    <div className="page py-8">
-      <nav aria-label="Breadcrumb" className="text-sm text-muted">
-        <Link href="/search" className="inline-flex min-h-9 items-center hover:text-brand">All phones</Link>
-        <span aria-hidden="true"> / </span>
-        <Link href={brandHref(product.brand)} className="inline-flex min-h-9 items-center hover:text-brand">{product.brand}</Link>
+    <div className="page pt-4 lg:pt-6">
+      <RememberView id={product.id} title={product.title} brand={product.brand} image_url={product.image_url} />
+      <nav aria-label="Breadcrumb" className="text-caption text-charcoal">
+        <Link href="/search" className="inline-flex min-h-9 items-center transition-colors hover:text-ink">All phones</Link>
+        <span aria-hidden="true" className="px-2 text-grey">/</span>
+        <Link href={brandHref(product.brand)} className="inline-flex min-h-9 items-center transition-colors hover:text-ink">{product.brand}</Link>
       </nav>
 
-      <div className="mt-4 grid gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
-        <section className="lg:sticky lg:top-24 lg:self-start">
-          <ProductImage src={product.image_url} alt={product.title} className="mb-6 max-h-96 border border-line" />
-          <RememberView id={product.id} title={product.title} brand={product.brand} />
-          <h1 aria-label={product.title} className="flex min-h-56 flex-col justify-between gap-8 p-5 sm:min-h-64 sm:p-6" data-brand={brandKey(product.brand)}>
-            <span className="text-lg font-semibold">{product.brand}</span>
-            <span className="text-6xl font-extrabold leading-[0.9] [font-stretch:72%] sm:text-7xl">{modelName(product.title, product.brand)}</span>
+      <div className="mt-2 grid gap-x-12 gap-y-9 lg:grid-cols-12 xl:gap-x-20">
+        <div className="lg:col-span-7"><Gallery product={product} /></div>
+        <div className="lg:sticky lg:top-28 lg:col-span-5 lg:self-start lg:pt-4">
+          <h1 aria-label={product.title}>
+            <span className="block text-charcoal">{product.brand}</span>
+            <span className="mt-1 block font-serif text-[clamp(2.5rem,1.9rem+2vw,3.75rem)] leading-[1.03] tracking-[-0.02em]">{modelName(product.title, product.brand)}</span>
           </h1>
-          <div className="mt-5 flex flex-wrap items-center gap-4">
-            <span className="shelf-label text-3xl">{product.price_display}</span>
+          <div className="mt-5 flex items-baseline gap-5">
+            <Price value={product.price_display} size="page" />
             <Stock availability={product.availability} />
           </div>
-          <dl className="mt-6 grid grid-cols-2 gap-px border border-line bg-line sm:grid-cols-4">
-            {lead.map((spec) => (
-              <div key={spec.key} className="bg-card p-3">
-                <dt className="text-xs text-muted">{spec.label}</dt>
-                <dd className={spec.listed ? "text-lg font-bold tabular-nums [font-stretch:86%]" : "text-muted"}>{spec.value}</dd>
-              </div>
-            ))}
+          {features && <p className="mt-5 max-w-[46ch] text-charcoal">{features}</p>}
+          <div className="mt-7 grid gap-2.5 xs:grid-cols-2">
+            <AddToCart product={product} primary />
+            <CompareToggle product={product} primary />
+          </div>
+          <p className="mt-3 text-caption text-charcoal">This is a demonstration. Nothing can be bought.</p>
+          <h2 className="label mt-10">At a glance</h2>
+          <dl className="mt-2 text-sm">
+            {product.highlights.map((spec) => <SpecRow key={spec.key} label={spec.label} value={spec.value} listed={spec.listed} />)}
           </dl>
-          <div className="mt-6"><ProductActions product={product} large /></div>
-          {features.length > 0 && (
-            <div className="mt-8">
-              <h2 className="text-lg font-bold">Key features</h2>
-              <ul className="mt-2 list-disc space-y-1 pl-5 marker:text-brand">
-                {features.map((feature) => <li key={feature}>{feature.charAt(0).toUpperCase() + feature.slice(1)}</li>)}
-              </ul>
-            </div>
-          )}
-        </section>
-
-        <div>
-          <Standing product={product} />
-          <Specifications product={product} />
+          <OpenShoppie question={`Tell me about the ${product.title}`} className="text-link mt-5 inline-flex min-h-11 items-center text-sm">Ask Shoppie about this phone</OpenShoppie>
         </div>
       </div>
 
+      <WhyThisPhone product={product} />
+      <Specifications product={product} />
+
       {product.related.length > 0 && (
-        <section className="mt-16">
-          <h2 className="text-2xl font-bold">At a similar price</h2>
-          <p className="text-muted">In stock, within 20% of {product.price_display}, with the same 5G support.</p>
-          <ul className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <section className="section">
+          <SectionHeading title="At a similar price" note={`In stock, within 20% of ${product.price_display}, with the same 5G support.`} />
+          <ul className="mt-9 grid grid-cols-2 gap-x-4 gap-y-12 sm:gap-x-6 lg:grid-cols-4">
             {product.related.map((item) => <li key={item.id}><ProductCard product={item} /></li>)}
           </ul>
         </section>

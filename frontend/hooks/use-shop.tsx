@@ -1,8 +1,8 @@
 "use client";
 
 import {
-  createContext, useCallback, useContext, useEffect, useMemo, useState, useSyncExternalStore,
-  type ReactNode,
+  createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore,
+  type ReactNode, type RefObject,
 } from "react";
 
 import { api, ApiError } from "@/lib/api";
@@ -19,7 +19,8 @@ type Shop = {
   cartError: string | null;
   reloadCart: () => Promise<void>;
   setCart: (cart: Cart) => void;
-  addToCart: (id: string, title: string) => Promise<void>;
+  /** Resolves to whether the phone was added. */
+  addToCart: (id: string, title: string) => Promise<boolean>;
   compare: CompareItem[];
   toggleCompare: (item: CompareItem) => void;
   clearCompare: () => void;
@@ -27,6 +28,10 @@ type Shop = {
   say: (message: string) => void;
   assistantOpen: boolean;
   setAssistantOpen: (open: boolean) => void;
+  /** Opens Shoppie, with a first question if one is given. */
+  askShoppie: (question?: string) => void;
+  /** Where the assistant puts its own ask function for `askShoppie` to call. */
+  askerRef: RefObject<((question: string) => void) | null>;
   /** The filters on the page now, so Shoppie changes those and not older ones. */
   pageState: ShoppingState | null;
   setPageState: (state: ShoppingState | null) => void;
@@ -84,6 +89,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   const [notice, setNotice] = useState<string | null>(null);
   const [assistantOpen, setAssistantOpen] = useState(false);
   const [pageState, setPageState] = useState<ShoppingState | null>(null);
+  const askerRef = useRef<((question: string) => void) | null>(null);
   const stored = useSyncExternalStore(subscribe, readStored, () => "[]");
   const compare = useMemo(() => parseCompare(stored), [stored]);
 
@@ -113,8 +119,10 @@ export function ShopProvider({ children }: { children: ReactNode }) {
     try {
       setCart(await api.addToCart(id));
       setNotice(`${title} is in your cart.`);
+      return true;
     } catch (error) {
       setNotice(error instanceof ApiError ? error.message : "That didn't work. Please try again.");
+      return false;
     }
   }, []);
 
@@ -127,12 +135,17 @@ export function ShopProvider({ children }: { children: ReactNode }) {
 
   const clearCompare = useCallback(() => saveCompare([]), []);
 
+  const askShoppie = useCallback((question?: string) => {
+    setAssistantOpen(true);
+    if (question) askerRef.current?.(question);
+  }, []);
+
   const value = useMemo<Shop>(
     () => ({
       cart, cartError, reloadCart, setCart, addToCart, compare, toggleCompare, clearCompare, notice,
-      say: setNotice, assistantOpen, setAssistantOpen, pageState, setPageState,
+      say: setNotice, assistantOpen, setAssistantOpen, askShoppie, askerRef, pageState, setPageState,
     }),
-    [cart, cartError, reloadCart, addToCart, compare, toggleCompare, clearCompare, notice, assistantOpen, pageState],
+    [cart, cartError, reloadCart, addToCart, compare, toggleCompare, clearCompare, notice, assistantOpen, askShoppie, pageState],
   );
   return <ShopContext.Provider value={value}>{children}</ShopContext.Provider>;
 }

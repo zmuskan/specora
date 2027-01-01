@@ -1,12 +1,11 @@
 "use client";
 
+import type { ReactNode } from "react";
+
 import { useShop } from "@/hooks/use-shop";
 
-export function OpenShoppie() {
-  const { setAssistantOpen } = useShop();
-  return (
-    <button type="button" onClick={() => setAssistantOpen(true)} className="min-h-12 shrink-0 rounded-md bg-label px-6 font-bold text-ink hover:bg-white">
-      Ask Shoppie
-    </button>
-  );
+/** Opens the assistant. With a question, it is asked at once. */
+export function OpenShoppie({ question, className = "button-quiet", children = "Ask Shoppie" }: { question?: string; className?: string; children?: ReactNode }) {
+  const { askShoppie } = useShop();
+  return <button type="button" onClick={() => askShoppie(question)} className={className}>{children}</button>;
 }

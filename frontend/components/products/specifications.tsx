@@ -1,75 +1,58 @@
+import { CAVEATS, groupSpecs } from "@/lib/spec-groups";
 import type { ProductDetail } from "@/types/api";
 
-const GROUPS = [
-  { title: "Performance", keys: ["processor", "processor_tier", "ram_gb", "storage_gb", "operating_system"] },
-  { title: "Display and camera", keys: ["display_size", "refresh_rate", "main_camera_mp"] },
-  { title: "Battery", keys: ["battery_mah", "wireless_charging"] },
-  { title: "Connections", keys: ["supports_5g", "supports_nfc", "dual_sim"] },
-  { title: "Build", keys: ["weight_g", "water_resistance"] },
-  { title: "Buying", keys: ["availability", "warranty_months", "delivery_days"] },
-];
-const PLACED = new Set(GROUPS.flatMap((group) => group.keys));
+import { SpecRow } from "./spec-row";
 
 export function Specifications({ product }: { product: ProductDetail }) {
-  const groups = [
-    ...GROUPS.map((group) => ({
-      title: group.title,
-      specs: product.specifications.filter((spec) => group.keys.includes(spec.key)),
-    })),
-    {
-      title: "Other details",
-      specs: [
-        ...product.specifications.filter((spec) => !PLACED.has(spec.key)),
-        ...Object.entries(product.other_attributes).map(([label, value]) => ({ key: label, label, value, listed: true })),
-      ],
-    },
-  ].filter((group) => group.specs.length > 0);
+  const groups = groupSpecs([
+    ...product.specifications.filter((spec) => spec.key !== "availability"),
+    ...Object.entries(product.other_attributes).map(([label, value]) => ({ key: label, label, value, listed: true })),
+  ]);
   return (
-    <section aria-label="Specifications">
-      <h2 className="text-2xl font-bold">Specifications</h2>
-      <table className="w-full border-collapse text-left">
+    <section aria-label="Specifications" className="section">
+      <h2 className="title">Specifications</h2>
+      <div className="mt-8 gap-x-16 lg:columns-2">
         {groups.map((group) => (
-          <tbody key={group.title}>
-            <tr><th scope="rowgroup" colSpan={2} className="pb-2 pt-5 text-sm font-bold">{group.title}</th></tr>
-            {group.specs.map((spec) => (
-              <tr key={spec.key} className="border-b border-line bg-card">
-                <th scope="row" className="w-1/2 px-3 py-2.5 font-normal text-muted sm:px-4">{spec.label}</th>
-                <td className={`px-3 py-2.5 sm:px-4 ${spec.listed ? "font-semibold tabular-nums" : "text-muted"}`}>{spec.value}</td>
-              </tr>
-            ))}
-          </tbody>
+          <div key={group.title} className="break-inside-avoid border-t border-ink/70 pb-10 pt-4">
+            <h3 className="font-semibold">{group.title}</h3>
+            <dl className="mt-2">
+              {group.specs.map((spec) => <SpecRow key={spec.key} label={spec.label} value={spec.value} listed={spec.listed} />)}
+            </dl>
+            {group.specs.some((spec) => CAVEATS[spec.key] && spec.listed) && (
+              <p className="mt-2.5 text-caption text-charcoal">{group.specs.flatMap((spec) => CAVEATS[spec.key] ?? []).join(". ")}.</p>
+            )}
+          </div>
         ))}
-      </table>
-      <p className="mt-3 text-sm text-muted">
+      </div>
+      <p className="max-w-[70ch] text-caption text-charcoal">
         From catalogue record {product.source_record} ({product.source}). “Not listed” means the record has no value.
-        Megapixels don&rsquo;t show photo quality, and battery capacity isn&rsquo;t running time.
       </p>
     </section>
   );
 }
 
 /** Counts worked out by the API from listed values. */
-export function Standing({ product }: { product: ProductDetail }) {
+export function WhyThisPhone({ product }: { product: ProductDetail }) {
   const sides = [
     { title: "Ahead on", items: product.strengths, empty: "No listed value stands out." },
     { title: "Worth checking", items: product.considerations, empty: "Nothing trails most phones here." },
   ];
   return (
-    <section aria-label="How it compares here" className="mb-10">
-      <h2 className="text-2xl font-bold">How it compares here</h2>
-      <div className="mt-3 grid gap-px border border-line bg-line sm:grid-cols-2">
-        {sides.map((side) => (
-          <div key={side.title} className="bg-card p-4 sm:p-5">
-            <h3 className="font-bold">{side.title}</h3>
-            {side.items.length > 0 ? (
-              <ul className="mt-2 space-y-1.5">{side.items.map((item) => <li key={item}>{item}</li>)}</ul>
-            ) : (
-              <p className="mt-2 text-muted">{side.empty}</p>
-            )}
-          </div>
-        ))}
+    <section aria-label="Why this phone?" className="section grid gap-x-12 gap-y-8 border-t border-hairline pt-12 lg:grid-cols-12 lg:pt-16">
+      <div className="lg:col-span-4">
+        <h2 className="title">Why this phone?</h2>
+        <p className="mt-3 max-w-[36ch] text-charcoal">Its listed values, counted against every other phone in the catalogue.</p>
       </div>
-      <p className="mt-2 text-sm text-muted">Counts of phones that list each value. This is not a review.</p>
+      {sides.map((side) => (
+        <div key={side.title} className="lg:col-span-4">
+          <h3 className="label border-b border-hairline pb-3.5">{side.title}</h3>
+          {side.items.length > 0 ? (
+            <ul>{side.items.map((item) => <li key={item} className="border-b border-hairline py-3">{item}</li>)}</ul>
+          ) : (
+            <p className="py-3 text-charcoal">{side.empty}</p>
+          )}
+        </div>
+      ))}
     </section>
   );
 }

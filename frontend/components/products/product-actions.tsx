@@ -1,38 +1,51 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { useShop } from "@/hooks/use-shop";
 import type { ProductCard } from "@/types/api";
 
-type Props = { product: Pick<ProductCard, "id" | "title" | "price" | "availability">; large?: boolean; cartOnly?: boolean };
+type Product = Pick<ProductCard, "id" | "title" | "price" | "availability">;
 
-export function ProductActions({ product, large = false, cartOnly = false }: Props) {
-  const { addToCart, compare, toggleCompare } = useShop();
-  const [busy, setBusy] = useState(false);
-  const selected = compare.some((item) => item.id === product.id);
+export function AddToCart({ product, primary = false }: { product: Product; primary?: boolean }) {
+  const { addToCart } = useShop();
+  const [state, setState] = useState<"idle" | "adding" | "added">("idle");
   const buyable = product.availability === "in_stock" && product.price !== null;
 
+  useEffect(() => {
+    if (state !== "added") return;
+    const timer = setTimeout(() => setState("idle"), 2200);
+    return () => clearTimeout(timer);
+  }, [state]);
+
   async function add() {
-    setBusy(true);
-    await addToCart(product.id, product.title);
-    setBusy(false);
+    setState("adding");
+    setState((await addToCart(product.id, product.title)) ? "added" : "idle");
   }
 
   return (
-    <div className={`grid gap-2 ${cartOnly ? "max-w-44" : large ? "sm:grid-cols-2" : "grid-cols-2"}`}>
-      {!cartOnly && <button
-        type="button"
-        className="button-quiet px-2 aria-pressed:border-brand aria-pressed:bg-tint aria-pressed:text-brand-dark"
-        aria-pressed={selected}
-        aria-label={`Compare ${product.title}`}
-        onClick={() => toggleCompare({ id: product.id, title: product.title })}
-      >
-        {selected ? "Comparing" : "Compare"}
-      </button>}
-      <button type="button" className="button-primary px-2" disabled={!buyable || busy} onClick={add} aria-label={buyable ? `Add ${product.title} to cart` : undefined}>
-        {buyable ? (busy ? "Adding…" : "Add to cart") : "Not available"}
-      </button>
-    </div>
+    <button
+      type="button" onClick={add} disabled={!buyable || state === "adding"} aria-busy={state === "adding"}
+      aria-label={buyable ? `Add ${product.title} to cart` : undefined}
+      className={`${primary ? "button-primary min-h-13" : "button-quiet"} w-full px-2`}
+    >
+      {!buyable ? "Not available" : state === "adding" ? "Adding…" : state === "added" ? <span className="tick">Added</span> : "Add to cart"}
+    </button>
+  );
+}
+
+/** A small square that fills when chosen, like ticking a line on a list. */
+export function CompareToggle({ product, primary = false }: { product: Product; primary?: boolean }) {
+  const { compare, toggleCompare } = useShop();
+  const selected = compare.some((item) => item.id === product.id);
+  return (
+    <button
+      type="button" aria-pressed={selected} aria-label={`Compare ${product.title}`}
+      onClick={() => toggleCompare({ id: product.id, title: product.title })}
+      className={primary ? "button-quiet min-h-13 w-full" : "inline-flex min-h-11 w-full items-center justify-center gap-2 text-sm font-medium transition-colors hover:text-forest"}
+    >
+      <span aria-hidden="true" className={`size-2.5 border transition-colors ${selected ? "border-forest bg-forest" : "border-charcoal"}`} />
+      {selected ? "Comparing" : "Compare"}
+    </button>
   );
 }

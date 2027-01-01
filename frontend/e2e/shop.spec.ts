@@ -3,26 +3,31 @@ import { expect, test, type Page } from "@playwright/test";
 
 const results = (page: Page) => page.getByRole("region", { name: "Results" }).getByRole("article");
 
-async function openFilters(page: Page) {
+/** Small screens keep the filters in a drawer. Says whether it was opened. */
+async function openFilters(page: Page): Promise<boolean> {
   const toggle = page.getByRole("button", { name: /^Filters/ });
-  if (await toggle.isVisible()) await toggle.click();
+  if (!(await toggle.isVisible())) return false;
+  await toggle.click();
+  await expect(page.getByRole("dialog", { name: "Filters" })).toBeVisible();
+  return true;
 }
 
 test("a sentence becomes filters that can be changed by hand", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("searchbox").or(page.getByLabel("Describe the phone you need")).first().fill("5G phone under 30000 with 8GB RAM");
+  await page.getByLabel("Describe the phone you need").fill("5G phone under 30000 with 8GB RAM");
   await page.getByRole("button", { name: "Search", exact: true }).click();
   const chips = page.getByRole("list", { name: "Active filters" });
   await expect(chips.getByRole("link", { name: "Remove Up to ₹30,000" })).toBeVisible();
   await expect(chips.getByRole("link", { name: /Remove .*RAM/ })).toBeVisible();
-  const prices = await results(page).locator(".shelf-label").allTextContents();
+  const prices = await results(page).locator("[data-price]").allTextContents();
   expect(prices.length).toBeGreaterThan(0);
   for (const price of prices) expect(Number(price.replace(/\D/g, ""))).toBeLessThanOrEqual(30000);
 
-  await openFilters(page);
+  const inDrawer = await openFilters(page);
   // Two quick changes must both count.
   await page.getByRole("checkbox", { name: "NFC" }).check();
   await page.getByRole("checkbox", { name: "In stock" }).check();
+  if (inDrawer) await page.getByRole("button", { name: /^Show \d+ phones?$/ }).click();
   await expect(chips.getByRole("link", { name: /Remove .*stock/i })).toBeVisible();
   await expect(chips.getByRole("link", { name: /Remove .*NFC/ })).toBeVisible();
   await expect(chips.getByRole("link", { name: "Remove Up to ₹30,000" })).toBeVisible();
@@ -35,7 +40,7 @@ test("sorting and pages", async ({ page }) => {
   await page.goto("/search");
   await page.getByRole("combobox", { name: "Sort by" }).selectOption("price_low");
   await expect(page).toHaveURL(/sort_by=price_low/);
-  const prices = (await results(page).locator(".shelf-label").allTextContents())
+  const prices = (await results(page).locator("[data-price]").allTextContents())
     .map((text) => Number(text.replace(/\D/g, ""))).filter(Boolean);
   expect(prices).toEqual([...prices].sort((a, b) => a - b));
   await page.getByRole("link", { name: "Next" }).click();
@@ -127,29 +132,83 @@ for (const path of ["/", "/search?q=5G+phone+under+35000", "/products/FX005", "/
 test("every page says nothing can be bought", async ({ page }) => {
   for (const path of ["/", "/search", "/products/FX005", "/compare", "/cart", "/checkout"]) {
     await page.goto(path);
-    await expect(page.getByText("These are sample phones, not real products. Nothing can be bought.")).toBeVisible();
+    await expect(page.getByText("Demonstration catalogue · No purchases available")).toBeVisible();
+    await expect(page.getByRole("contentinfo")).toContainText("These are sample phones, not real products.");
   }
 });
 
+/** The desktop panel or the phone menu. Both hold the same links. */
+async function openShopLinks(page: Page) {
+  const menu = page.getByRole("button", { name: "Menu" });
+  if (await menu.isVisible()) {
+    await menu.click();
+    return page.getByRole("dialog", { name: "Menu" });
+  }
+  await page.getByRole("button", { name: "Discover" }).click();
+  return page.getByRole("navigation", { name: "Discover" });
+}
+
 test("browse by brand and category, then return to a viewed phone", async ({ page }) => {
   await page.goto("/");
-  const shop = page.getByRole("navigation", { name: "Shop by" });
-  await shop.getByRole("button", { name: "Brands" }).click();
+  let links = await openShopLinks(page);
+  await expect(links).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(shop.getByRole("list", { name: "Brands" })).toHaveCount(0);
-  await shop.getByRole("button", { name: "Brands" }).click();
-  await shop.getByRole("link", { name: /^Maple/ }).click();
+  await expect(links).toBeHidden();
+  links = await openShopLinks(page);
+  await links.getByRole("list", { name: "Brands" }).getByRole("link", { name: /^Maple/ }).click();
   await expect(page).toHaveURL(/brands_include=Maple/);
   await expect(results(page)).toHaveCount(12);
   for (const card of await results(page).all()) await expect(card).toContainText("Maple");
 
-  await shop.getByRole("link", { name: "5G phones" }).click();
+  links = await openShopLinks(page);
+  await links.getByRole("link", { name: /^5G phones/ }).click();
   await expect(page.getByRole("link", { name: "Remove 5G" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Remove Brand: Maple" })).toHaveCount(0);
   const name = await results(page).first().getByRole("heading").first().getByRole("link").getAttribute("aria-label");
   await results(page).first().getByRole("heading").first().getByRole("link").click();
   await expect(page.getByRole("heading", { level: 1, name: name! })).toBeVisible();
-  await expect(page.getByRole("region", { name: "How it compares here" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Why this phone?" })).toBeVisible();
   await page.getByRole("link", { name: "Specora" }).first().click();
   await expect(page.getByRole("heading", { name: "Recently viewed" })).toBeVisible();
+});
+
+test("a home page question opens Shoppie and its next step works", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Find a 5G phone under ₹25,000" }).click();
+  const shoppie = page.getByRole("dialog", { name: "Shoppie" });
+  await expect(shoppie.getByText(/match your search/)).toBeVisible();
+  await expect(page).toHaveURL(/max_price=25000/);
+  await shoppie.getByRole("button", { name: "Compare the first two" }).click();
+  await shoppie.getByRole("link", { name: "See the full comparison" }).click();
+  await expect(page.getByRole("region", { name: "Comparison table" })).toBeVisible();
+  await page.getByRole("link", { name: /^Remove .* from the comparison$/ }).first().click();
+  await expect(page.getByRole("heading", { name: "Choose two or three phones" })).toBeVisible();
+});
+
+for (const width of [360, 768, 1024, 1280, 1440]) {
+  test(`no sideways scroll at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    for (const path of ["/", "/search?q=5G+phone", "/products/FX005", "/compare?ids=FX005,FX006,FX021", "/cart"]) {
+      await page.goto(path);
+      await page.waitForLoadState("networkidle");
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), path).toBeLessThanOrEqual(0);
+    }
+  });
+}
+
+test("everything opens and closes from the keyboard", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "needs a keyboard");
+  await page.goto("/");
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("link", { name: "Skip to content" })).toBeFocused();
+  const search = page.getByRole("button", { name: "Search phones" });
+  await search.press("Enter");
+  await expect(page.locator("#site-search")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(search).toBeFocused();
+  const ask = page.getByRole("button", { name: "Ask Shoppie" }).first();
+  await ask.press("Enter");
+  await expect(page.getByRole("dialog", { name: "Shoppie" }).getByRole("textbox")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(ask).toBeFocused();
 });

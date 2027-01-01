@@ -2,11 +2,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { MessagePanel } from "@/components/common/message-panel";
-import { Filters } from "@/components/filters/filter-panel";
+import { FilterDrawer, FilterSidebar } from "@/components/filters/filter-panel";
+import { ILLUSTRATION_NOTE } from "@/components/products/product-image";
 import { ActiveFilters } from "@/components/search/active-filters";
 import { FilterEffects } from "@/components/search/filter-effects";
 import { Pagination } from "@/components/search/pagination";
 import { ResultCard } from "@/components/search/result-card";
+import { SearchField } from "@/components/search/search-field";
 import { SharePageState } from "@/components/search/share-page-state";
 import { SortSelect } from "@/components/search/sort-select";
 import { ApiError } from "@/lib/api";
@@ -27,7 +29,7 @@ export default async function SearchPage({ searchParams }: Props) {
     if (!(error instanceof ApiError)) throw error;
     const invalid = error.status === 422;
     return (
-      <div className="page py-10">
+      <div className="page pt-10">
         <MessagePanel
           title={invalid ? "That search link isn't valid" : error.status === 429 ? "That was a lot of searches" : "We couldn't search just now"}
           actions={<Link href="/search" className="button-primary">See all phones</Link>}
@@ -40,51 +42,70 @@ export default async function SearchPage({ searchParams }: Props) {
 
   const chips = activeChips(result.state, result.filters);
   const narrowed = chips.length > 0;
+  const { total } = result;
+  const matches = narrowed || asked;
   return (
-    <div className="page py-8">
+    <div className="page pt-8 lg:pt-12">
       <SharePageState state={{ ...result.state, last_results: result.items.slice(0, 10).map((item) => item.product.id) }} />
-      <h1 className="text-3xl font-bold">{asked ? `“${asked}”` : narrowed ? "Matching phones" : "All phones"}</h1>
-      <p role="status" className="mt-1 text-muted">
-        {result.status === "clarification" ? "One question first." : `${result.total} of ${result.catalogue_size} phones`}
-      </p>
-      <div className="mt-6 flex flex-col gap-6 lg:flex-row lg:gap-8">
-        <Filters state={result.state} options={options} count={result.filters.length} />
-        <section aria-label="Results" className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <ActiveFilters chips={chips} />
-            {result.total > 1 && <div className="ml-auto"><SortSelect state={result.state} /></div>}
+      <div className="grid items-end gap-x-12 gap-y-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,28rem)]">
+        <div>
+          <h1 className="title wrap-anywhere">{asked ? <em>“{asked}”</em> : narrowed ? "Phones that fit" : "Find your next phone."}</h1>
+          <p role="status" className="mt-2 text-charcoal">
+            {result.status === "clarification" ? "One question first."
+              : matches ? `${total} ${total === 1 ? "phone matches" : "phones match"} your search.`
+              : `${total} phones in the catalogue.`}
+          </p>
+        </div>
+        {/* The key starts the field afresh when the address brings a new sentence. */}
+        <SearchField key={asked ?? ""} id="results-search" initial={asked ?? ""} />
+      </div>
+
+      <div className="mt-8 flex gap-12 border-t border-hairline pt-6 lg:mt-10 lg:pt-8 xl:gap-16">
+        <FilterSidebar state={result.state} options={options} />
+        <section aria-label="Results" className="@container min-w-0 flex-1">
+          <div className="flex items-center justify-between gap-4 lg:hidden">
+            <FilterDrawer state={result.state} options={options} count={result.filters.length} total={total} />
+            {total > 1 && <SortSelect state={result.state} />}
           </div>
-          {result.notes.map((note) => <p key={note} className="mt-3 text-sm text-muted">{note}</p>)}
+          <div className="flex items-start justify-between gap-6 max-lg:mt-4 max-lg:empty:hidden">
+            <ActiveFilters chips={chips} />
+            {total > 1 && <div className="ml-auto hidden shrink-0 lg:block"><SortSelect state={result.state} /></div>}
+          </div>
+          {result.notes.map((note) => <p key={note} className="mt-3 text-sm text-charcoal">{note}</p>)}
           {result.clarification && result.status !== "clarification" && (
-            <p className="mt-3 border-l-4 border-label bg-card px-4 py-3 text-sm">{result.clarification}</p>
+            <p className="mt-4 bg-moss px-4 py-3 text-sm">{result.clarification}</p>
           )}
-          <div className="mt-2"><FilterEffects steps={result.filters} size={result.catalogue_size} /></div>
+          <FilterEffects steps={result.filters} size={result.catalogue_size} />
 
           {result.status === "clarification" && (
-            <div className="mt-4">
+            <div className="mt-6">
               <MessagePanel title={result.message} actions={<Link href="/search" className="button-quiet">See all phones</Link>}>
                 Add a detail to your search, or use the filters.
               </MessagePanel>
             </div>
           )}
           {result.status === "no_results" && (
-            <div className="mt-4">
+            <div className="mt-6">
               <MessagePanel title="Nothing matches all of that" actions={<Link href="/search" className="button-quiet">Clear everything</Link>}>
                 {result.message} {narrowed && "Remove a filter above to widen the search."}
               </MessagePanel>
             </div>
           )}
           {result.status === "success" && result.items.length === 0 && (
-            <div className="mt-4">
+            <div className="mt-6">
               <MessagePanel title="There is no such page" actions={<Link href={`/search?${stateToParams(result.state)}`} className="button-quiet">Go to page 1</Link>} />
             </div>
           )}
           {result.items.length > 0 && (
-            <ul className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-              {result.items.map((item) => <li key={item.product.id}><ResultCard item={item} explain={narrowed} /></li>)}
-            </ul>
+            <>
+              {/* Columns follow the room there is, which shrinks when Shoppie is open. */}
+              <ul className="mt-5 grid grid-cols-2 gap-x-4 gap-y-12 @2xl:grid-cols-3 @2xl:gap-x-6 @2xl:gap-y-16 @6xl:grid-cols-4">
+                {result.items.map((item, index) => <li key={item.product.id}><ResultCard item={item} explain={narrowed} eager={index < 3} /></li>)}
+              </ul>
+              <p className="mt-12 text-caption text-charcoal">{ILLUSTRATION_NOTE}</p>
+            </>
           )}
-          <Pagination page={result.page} pageSize={result.page_size} total={result.total} params={stateToParams(result.state)} />
+          <Pagination page={result.page} pageSize={result.page_size} total={total} params={stateToParams(result.state)} />
         </section>
       </div>
     </div>

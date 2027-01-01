@@ -1,22 +1,22 @@
-import "@fontsource-variable/archivo/wdth.css";
 import "./globals.css";
 
 import type { Metadata } from "next";
-import { Suspense, type ReactNode } from "react";
+import type { ReactNode } from "react";
 
 import { Shoppie } from "@/components/assistant/shoppie";
 import { CompareTray } from "@/components/comparison/compare-tray";
 import { Notice } from "@/components/common/notice";
+import { DemoNotice } from "@/components/layout/demo-notice";
 import { Footer } from "@/components/layout/footer";
 import { Header } from "@/components/layout/header";
-import { ShopNav } from "@/components/navigation/shop-nav";
+import { PageFrame } from "@/components/layout/page-frame";
 import { ShopProvider } from "@/hooks/use-shop";
-import { brandStyles } from "@/lib/brand";
+import { fontVariables } from "@/lib/fonts";
 import { load } from "@/lib/server-api";
 
 export const metadata: Metadata = {
-  title: { default: "Specora: find the phone that fits", template: "%s | Specora" },
-  description: "Describe the phone you need, see which ones qualify, and compare them on listed facts.",
+  title: { default: "Specora: a phone that feels right", template: "%s | Specora" },
+  description: "Tell us what matters. Explore the details. Find the phone that fits.",
 };
 
 export const dynamic = "force-dynamic";
@@ -28,24 +28,19 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
     load("/categories").catch(() => []),
   ]);
   return (
-    <html lang="en-IN">
-      <head><style>{brandStyles((filters?.brands ?? []).map((brand) => brand.name))}</style></head>
-      <body className="flex min-h-dvh flex-col">
-        <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:bg-label focus:p-3">
+    <html lang="en-IN" className={fontVariables}>
+      <body>
+        <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:bg-ink focus:px-4 focus:py-3 focus:text-white">
           Skip to content
         </a>
         <ShopProvider>
-          <p className="bg-ink px-4 py-2 text-center text-sm text-white">
-            <strong>Demonstration shop.</strong>{" "}
-            {catalogue?.is_demonstration ? "These are sample phones, not real products." : "Prices and stock are not live."}{" "}
-            Nothing can be bought.
-          </p>
-          <Header>
-            <Suspense><ShopNav brands={filters?.brands ?? []} categories={categories} /></Suspense>
-          </Header>
-          <main id="main" className="flex-1">{children}</main>
-          <Footer catalogue={catalogue} />
-          <CompareTray />
+          <PageFrame>
+            <DemoNotice catalogue={catalogue} />
+            <Header brands={filters?.brands ?? []} categories={categories} />
+            <main id="main" className="flex-1">{children}</main>
+            <Footer catalogue={catalogue} />
+            <CompareTray />
+          </PageFrame>
           <Shoppie />
           <Notice />
         </ShopProvider>

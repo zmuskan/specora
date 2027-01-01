@@ -4,6 +4,8 @@ A smartphone shop that understands requests written in plain language, checks ev
 
 > Language understanding reads the request and explains the evidence. The application owns product facts, eligibility, ranking limits and the cart.
 
+![Specora home page](docs/images/home.png)
+
 ![Search results for "5G phone under ₹35,000 with good battery"](docs/images/search.png)
 
 *The phones shown are 60 made-up sample records, and the bar at the top of every page says so. The original catalogue is private and is not in this repository.*
@@ -23,7 +25,7 @@ A smartphone shop that understands requests written in plain language, checks ev
 - **Strict must-haves.** A phone with an unlisted value never passes, and the page shows how many each requirement removed.
 - **Shoppie.** A guide that remembers earlier requirements: "only Cedar", "now prioritise battery", "remove my budget". It also compares phones and explains specifications.
 - **Sources.** Every product statement cites a catalogue record. Missing values are shown as "Not listed", never as "No".
-- **Browsing.** Brand menu, category shelves, filters, sorting, recently viewed phones and similarly priced phones. Product pages show where a phone is ahead of the others and what is worth checking, as plain counts of listed values.
+- **Browsing.** A Discover menu of needs and brands, short lists, filters, sorting, recently viewed phones and similarly priced phones. Product pages show where a phone is ahead of the others and what is worth checking, as plain counts of listed values.
 - **Comparison** of up to three phones, a **cart** that survives a reload, and a **checkout preview** that places no order.
 
 | Shoppie | Comparison |
@@ -34,9 +36,9 @@ A smartphone shop that understands requests written in plain language, checks ev
 |---|---|
 | ![Product page](docs/images/product.png) | ![Checkout preview](docs/images/checkout.png) |
 
-| Home on a phone | Search | Comparison |
+| Home on a phone | Product | Comparison |
 |---|---|---|
-| ![Home](docs/images/phone-home.png) | ![Search](docs/images/phone-search.png) | ![Comparison](docs/images/phone-compare.png) |
+| ![Home](docs/images/phone-home.png) | ![Product](docs/images/phone-product.png) | ![Comparison](docs/images/phone-compare.png) |
 
 ## How it works
 
@@ -117,8 +119,8 @@ The end-to-end tests need the API running with the demonstration catalogue and `
 | Suite | Last result (2027-01-01) |
 |---|---|
 | Backend | 150 passed |
-| Frontend unit | 18 passed |
-| End to end, desktop and phone, with accessibility checks | 28 passed, also against the containers |
+| Frontend unit | 21 passed |
+| End to end, desktop and phone, with accessibility checks and page widths from 360 to 1440 px | 41 passed, 1 skipped (the keyboard test on a phone) |
 
 ## Measured results
 
@@ -159,7 +161,7 @@ See the [Dataset card](docs/DATASET_CARD.md).
 ## Known limitations
 
 - The real catalogue has not been imported or measured.
-- There are no product photos, so cards show the model name on a brand colour. Add an Image URL column to show photos.
+- There are no product photos. Cards use original illustrations of an unbranded phone, labelled as such. Add an Image URL column to show photos.
 - "More than 8GB" is treated as "8GB or more".
 - Shoppie keeps earlier requirements until you change them or say "start over".
 - English only. Requests are read by rules, so unusual wording may be treated as search words.
@@ -171,5 +173,5 @@ See the [Dataset card](docs/DATASET_CARD.md).
 |---|---|
 | `backend/` | API, import and evaluation scripts, migrations, tests |
 | `frontend/` | Website and its tests |
-| `docs/` | Design, data, evaluation and deployment |
+| `docs/` | Architecture, data, evaluation and deployment. [Design](docs/DESIGN.md) covers colours, type, pictures and motion |
 | `legacy/streamlit_prototype/` | The original app, which used Ollama and Llama 3.2. See [Development history](docs/DEVELOPMENT_HISTORY.md) |

@@ -6,8 +6,8 @@ export const metadata: Metadata = { title: "Cart" };
 
 export default function CartPage() {
   return (
-    <div className="page py-8">
-      <h1 className="mb-6 text-3xl font-bold">Your cart</h1>
+    <div className="page pt-8 lg:pt-12">
+      <h1 className="title mb-8">Your cart</h1>
       <CartView />
     </div>
   );

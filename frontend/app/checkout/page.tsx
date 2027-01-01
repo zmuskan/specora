@@ -6,8 +6,8 @@ export const metadata: Metadata = { title: "Checkout preview" };
 
 export default function CheckoutPage() {
   return (
-    <div className="page py-8">
-      <h1 className="mb-6 text-3xl font-bold">Checkout preview</h1>
+    <div className="page pt-8 lg:pt-12">
+      <h1 className="title mb-8">Checkout preview</h1>
       <CheckoutView />
     </div>
   );

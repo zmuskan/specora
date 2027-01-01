@@ -23,8 +23,8 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
     }
   }
   return (
-    <div className="page py-8">
-      <h1 className="mb-6 text-3xl font-bold">Compare phones</h1>
+    <div className="page pt-8 lg:pt-12">
+      <h1 className="title mb-8">Side by side</h1>
       {problem && <MessagePanel title="We can't compare those">{problem}</MessagePanel>}
       {data && <CompareTable data={data} />}
       {!problem && !data && <CompareEmpty />}

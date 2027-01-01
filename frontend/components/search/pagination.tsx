@@ -11,9 +11,9 @@ export function Pagination({ page, pageSize, total, params }: Props) {
     return `/search?${next}`;
   };
   return (
-    <nav aria-label="Pages" className="mt-8 flex items-center justify-between gap-4">
+    <nav aria-label="Pages" className="mt-16 flex border-t border-hairline pt-6 items-center justify-between gap-4">
       {page > 1 ? <Link className="button-quiet" href={href(page - 1)}>Previous</Link> : <span className="w-24" />}
-      <span className="text-sm text-muted">Page {page} of {pages}</span>
+      <span className="text-sm tabular-nums text-charcoal">Page {page} of {pages}</span>
       {page < pages ? <Link className="button-quiet" href={href(page + 1)}>Next</Link> : <span className="w-24" />}
     </nav>
   );

@@ -3,11 +3,14 @@
 import Link from "next/link";
 import { useEffect } from "react";
 
+import { SectionHeading } from "@/components/common/section-heading";
 import { remember, useRecent, type RecentItem } from "@/hooks/use-recent";
-import { brandKey, modelName } from "@/lib/brand";
+import { modelName } from "@/lib/brand";
 
-export function RememberView({ id, title, brand }: RecentItem) {
-  useEffect(() => remember({ id, title, brand }), [id, title, brand]);
+import { ProductImage } from "./product-image";
+
+export function RememberView({ id, title, brand, image_url }: RecentItem) {
+  useEffect(() => remember({ id, title, brand, image_url }), [id, title, brand, image_url]);
   return null;
 }
 
@@ -15,18 +18,15 @@ export function RecentlyViewed() {
   const items = useRecent();
   if (items.length === 0) return null;
   return (
-    <section className="page mt-14">
-      <h2 className="text-2xl font-bold">Recently viewed</h2>
-      <ul className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+    <section className="page section">
+      <SectionHeading title="Recently viewed" />
+      <ul className="mt-7 grid grid-cols-3 gap-x-3 gap-y-7 sm:gap-x-5 lg:grid-cols-6">
         {items.map((item) => (
           <li key={item.id}>
-            <Link
-              href={`/products/${item.id}`}
-              data-brand={brandKey(item.brand)}
-              className="flex h-full min-h-24 flex-col justify-between gap-3 p-3 hover:underline"
-            >
-              <span className="text-xs font-semibold">{item.brand}</span>
-              <span className="text-xl font-extrabold leading-none [font-stretch:76%]">{modelName(item.title, item.brand)}</span>
+            <Link href={`/products/${item.id}`} className="group/recent block">
+              <span className="block aspect-[4/5] overflow-hidden bg-paper transition-colors duration-500 group-hover/recent:bg-moss"><ProductImage product={item} sizes="(min-width: 64rem) 14rem, 33vw" decorative /></span>
+              <span className="mt-2.5 block text-caption text-charcoal">{item.brand}</span>
+              <span className="block text-sm font-semibold leading-snug">{modelName(item.title, item.brand)}</span>
             </Link>
           </li>
         ))}

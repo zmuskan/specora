@@ -3,33 +3,39 @@
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
-export function SearchBox({ compact = false }: { compact?: boolean }) {
+import { ArrowIcon, SearchIcon } from "@/components/common/icons";
+import { queryHref } from "@/lib/shortcuts";
+
+type Props = { id: string; initial?: string; large?: boolean; autoFocus?: boolean; onSearch?: () => void };
+
+export function SearchField({ id, initial = "", large = false, autoFocus = false, onSearch }: Props) {
   const router = useRouter();
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(initial);
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    const text = query.trim();
-    router.push(text ? `/search?q=${encodeURIComponent(text)}` : "/search");
-    setQuery("");
+    router.push(queryHref(query.trim()));
+    onSearch?.();
   }
 
-  const id = compact ? "site-search" : "home-search";
   return (
-    <form action="/search" role="search" onSubmit={submit} className="flex w-full">
+    <form
+      action="/search" role="search" onSubmit={submit}
+      className={`flex w-full items-center rounded-[2px] border border-grey bg-white/55 transition-[border-color,background-color,box-shadow] duration-300 focus-within:border-ink focus-within:bg-white focus-within:shadow-[0_10px_30px_-18px_rgb(36_37_34/0.45)] hover:border-charcoal ${large ? "h-16 pl-4 pr-1.5 sm:pl-5 sm:pr-2" : "h-12 pl-4 pr-1"}`}
+    >
+      <SearchIcon className="size-5 text-charcoal" />
       <label htmlFor={id} className="sr-only">Describe the phone you need</label>
       <input
-        id={id}
-        name="q"
-        value={query}
-        onChange={(event) => setQuery(event.target.value)}
-        maxLength={500}
-        autoComplete="off"
-        placeholder={compact ? "Search, or describe what you need" : "5G phone under ₹25,000 with 8GB RAM"}
-        className={`min-w-0 flex-1 rounded-l-md border border-r-0 border-[#87918b] bg-white px-4 placeholder:text-muted ${compact ? "h-11 text-base sm:text-sm" : "h-14 text-base sm:text-lg"}`}
+        id={id} name="q" value={query} onChange={(event) => setQuery(event.target.value)}
+        maxLength={500} autoComplete="off" autoFocus={autoFocus} enterKeyHint="search"
+        placeholder="What kind of phone are you looking for?"
+        className={`h-full min-w-0 flex-1 bg-transparent px-2 text-base sm:px-3.5 text-ellipsis outline-none placeholder:text-charcoal max-sm:placeholder:text-[0.8125rem] max-sm:placeholder:tracking-[-0.015em] ${large ? "sm:text-[1.0625rem] lg:max-xl:placeholder:text-sm" : "sm:text-[0.9375rem]"}`}
       />
-      <button type="submit" className={`shrink-0 rounded-r-md bg-brand px-5 font-semibold text-white hover:bg-brand-dark ${compact ? "h-11 text-sm" : "h-14 sm:px-8"}`}>
-        Search
+      <button
+        type="submit" aria-label="Search"
+        className={`group/go inline-flex shrink-0 items-center justify-center rounded-[2px] transition-colors hover:bg-ink hover:text-white ${large ? "size-11 sm:size-12" : "size-10"}`}
+      >
+        <ArrowIcon className="size-5 transition-transform group-hover/go:translate-x-0.5" />
       </button>
     </form>
   );
