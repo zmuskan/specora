@@ -387,7 +387,9 @@ def main() -> None:
     with session_factory()() as db:
         products = list(
             db.scalars(
-                select(Product).where(Product.is_active, Product.source != DEMO_SOURCE)
+                select(Product)
+                .where(Product.is_active, Product.source != DEMO_SOURCE)
+                .order_by(Product.external_product_id)
             ).unique()
         )
         if not products:

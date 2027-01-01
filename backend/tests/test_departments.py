@@ -18,6 +18,7 @@ from app.services.ingestion.abo import parse
 from app.services.ingestion.abo_attributes import Listing, extract
 from app.services.ingestion.abo_taxonomy import categorise, exclusion
 from app.services.ingestion.pipeline import build_documents, import_records, remove_source
+from app.services.query_understanding.shelves import fields_in
 from app.services.rag.assistant import respond
 from app.services.rag.validation import problems
 from app.services.recommendations.engine import search
@@ -283,3 +284,16 @@ def test_a_question_about_a_shown_product_is_not_answered_with_the_general_guide
     assert any(e.product_id == product.external_product_id for e in reply.evidence.items)
     guide = respond(shop, settings, "what does thread count mean?", state)
     assert all(e.product_id is None for e in guide.evidence.items)
+
+
+def test_a_longer_fact_name_is_not_mistaken_for_a_shorter_one():
+    assert fields_in("what is the bluetooth version of the first one") == ["bluetooth_version"]
+    assert "bluetooth" in fields_in("does it have bluetooth, and which bluetooth version")
+
+
+def test_clothing_is_refused_plainly_but_its_storage_is_not(shop, settings):
+    refused = respond(shop, settings, "show me running shoes", ShoppingState())
+    assert "no clothing, shoes" in refused.lead and not refused.state.search_text
+    for text in ("shoe rack", "storage for shoes", "clothes hangers"):
+        reply = respond(shop, settings, text, ShoppingState())
+        assert "no clothing" not in reply.lead

@@ -190,6 +190,10 @@ def main() -> None:
         if info is None:
             raise SystemExit("Import a catalogue first.")
         products = list(db.scalars(select(Product).where(Product.is_active)).unique())
+        if any(p.category != "phones" for p in products):
+            raise SystemExit(
+                "This measures the phone rules. Use a database that holds only phones."
+            )
         report = {
             "catalogue_source": info.source,
             "products": len(products),

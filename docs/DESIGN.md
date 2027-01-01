@@ -1,6 +1,6 @@
 # Design
 
-Specora should feel like a small, careful technology shop: the phone first, few words, nothing shouting. This page is the reference for anyone changing the interface.
+Specora should feel like a small, careful shop: the product first, few words, nothing shouting. This page is the reference for anyone changing the interface.
 
 ## Tokens
 
@@ -25,16 +25,16 @@ Corners are 2 px. Dividers are hairlines, and cards have no boxes. Sections are 
 
 ## The signature: corner marks
 
-Four fine corner marks frame a phone and close in when it fits. They stand for what the shop does, which is narrowing a catalogue down to the right phone. There is one motif, and it means one thing.
+Four fine corner marks frame a product and close in when it fits. They stand for what the shop does, which is narrowing a catalogue down to the right one. There is one motif, and it means one thing.
 
 | Where | What it says |
 |---|---|
-| Home page scenes below the hero, product gallery, comparison | This is the phone being looked at |
+| Home page scenes below the hero, product gallery, comparison | This is the thing being looked at |
 | A card, on hover | The marks appear |
 | A card being compared, and the first answer to a search ("Closest fit") | The marks close in and turn forest green |
-| The Compare button and Shoppie's name | The marks in miniature. The centre fills when the phone is chosen |
+| The Compare button and Shoppie's name | The marks in miniature. The centre fills when the product is chosen |
 
-It is the `.fit` class in `globals.css` and `FitIcon`. Use it around pictures of phones only, never as decoration for text, panels or buttons.
+It is the `.fit` class in `globals.css` and `FitIcon`. Use it around pictures of products only, never as decoration for text, panels or buttons.
 
 ## Type
 
@@ -47,31 +47,30 @@ It is the `.fit` class in `globals.css` and `FitIcon`. Use it around pictures of
 
 ## Pictures
 
-The catalogue has no photographs, and the demonstration phones don't exist. So the site uses original renders of six unbranded phones, each in three finishes and four views (back, front, side and camera detail), all with the same lens, light and stage. That is 72 pictures. Each view is a separate render, not a crop or a relabelled copy.
+Products show the **real photographs from their own record**, and nothing else.
 
-- A picture is never presented as the listed phone. Its text alternative says it is an illustration, and a line beside the pictures says so too.
-- The body follows the model line, so a "Pro" looks like the other "Pro" phones and a "Trail" looks rugged. A name without a known line gets one of the six by its text. The finish steps with the brand and the 4G or 5G version. Neither is a claim about the phone or a colour option.
-- The files are in `frontend/public/devices`. The browser asks for the size it needs, in WebP, and only loads pictures near the screen.
-- If a picture will not load, its stage keeps its size and says so. There is no broken-image icon and nothing moves.
-- When a product has an `image_url`, that picture is shown instead, on the same stage.
+- Pictures keep their shape and sit on one warm stage. A white background is blended into it, so the shelves look like one shop.
+- If a picture will not load, its stage keeps its size and says so. A missing picture is never replaced with another product's.
+- The browser asks for the size it needs and only loads pictures near the screen.
+- Two home page scenes, a lit table lamp and three dining chairs, are original renders of 3D models from the same dataset. `render_scenes.py` is the scene. They are credited in [NOTICE.md](../NOTICE.md).
 
-`frontend/assets/source/render_devices.py` is the whole scene. Render with Blender, then run `pack_images.py`.
+The made-up phones used in tests have no photographs. They use original renders of six unbranded phones in `frontend/public/devices`, always labelled as illustrations (`render_devices.py`).
 
 ## The opening picture
 
 The home page opens on a dark studio that runs edge to edge, behind the navigation and without a frame. It is a deliberate contrast. Everything after it is porcelain again.
 
-- **Layers.** The empty studio, then "The right fit." as real text, then the phone. Each is measured in widths of the picture, so the phone covers the same part of the "t" and the "f" at every size.
+- **Layers.** The empty studio, then "The right fit." as real text, then the armchair. Each is measured in widths of the picture, so the chair covers the same part of the "t" and the "f" at every size.
 - **Two compositions.** Wide screens get a 16:9 picture with the search on it. Phones get a 4:5 picture of their own, with the type on two lines and the search below it, so nothing covers the search.
 - **Header.** Clear over the picture, dark while the picture scrolls past, porcelain after it or when a panel opens.
 
 ### The camera move
 
-"Look closer" moves from the whole phone to the camera, its rings and its glass, then back. It works with the buttons, the named steps, a mouse drag, a sideways swipe, the arrow keys, Home, End and Escape. Vertical swipes still scroll the page. On wide screens the words step aside while the camera is close, and come back when it closes.
+"Look closer" moves from the whole armchair to its buttoned back, the folds of leather and the grain, then back. It works with the buttons, the named steps, a mouse drag, a sideways swipe, the arrow keys, Home, End and Escape. Vertical swipes still scroll the page. On wide screens the words step aside while the camera is close, and come back when it closes.
 
 - Every frame is a separate 3D render along one camera path: 16 for wide screens and 16 for phones. It is not one picture enlarged. Between two frames the site scales and blends them so the lens stays in place. The arithmetic is in `frontend/lib/camera-path.ts` and is tested.
-- The pictures show a 3D model of a phone that doesn't exist. The captions describe what was modelled. They claim nothing about focal length, aperture or image quality.
-- With a mouse, the phone turns up to 5 degrees as the pointer crosses the picture. These are 13 more renders, so the reflections travel across the glass as they would on an object.
+- The chair is in the catalogue (Stone & Beam Leila, listing B07P5LMG21), and the picture links to it. The frames are renders of its 3D model, and the close-up says so in view. The leather is the model's own surface. The studio, lights and camera are Specora's.
+- With a mouse, the chair turns up to 5 degrees as the pointer crosses the picture. These are 13 more renders, so the reflections travel across the glass as they would on an object.
 - No frame is fetched until someone moves the pointer over the picture or asks to look closer.
 - With reduced motion there is no turn and no zoom, and only the four still close-ups are fetched. If they fail to load, the picture stays and a line says so.
 
@@ -82,15 +81,15 @@ The home page opens on a dark studio that runs edge to edge, behind the navigati
 Short, eased and never needed to understand the page. There is no animation library and no WebGL.
 
 - Sections rise a little as they scroll into view. Text only moves and never fades, so it is always readable.
-- On hover, a phone shifts 6 px, its stage changes tone and the corner marks appear.
+- On hover, a product shifts 6 px, its stage changes tone and the corner marks appear.
 - Panels slide from their edge. Adding to the cart changes the button to "Added" and the count ticks over.
 - `prefers-reduced-motion` switches all of it off.
 
 ## Rules worth keeping
 
-- The strip "Demonstration catalogue · No purchases available" is on every page.
+- The strip "Demonstration shop · Real product records from 2021 · No purchases available" is on every page (shorter on phones). The footer carries the licence and credit.
 - Nothing floats over products except the comparison tray, and only after something is chosen.
-- "Not listed" is set in italics so it can't be read as "No". In a comparison, a row that no phone lists is named once under the table.
+- "Not listed" is set in italics so it can't be read as "No". In a comparison, a row that no product lists is named once under the table.
 - The comparison marks only plain measures: lowest price, lightest, most storage, largest battery. RAM, megapixels and refresh rate are shown without a winner, because more of them proves little.
 - On wide screens the page makes room for Shoppie, so the results it changes stay visible.
 - No invented discounts, ratings, popularity or delivery promises.

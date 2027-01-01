@@ -1,6 +1,6 @@
 # Deployment
 
-**Status: not deployed.** Both images were built, and the whole stack was run and tested in containers on one machine. No hosting account was available.
+**Status: not deployed.** Both images were built and the stack was run in containers before the multi-category catalogue was added. The new import has been run outside containers only. No hosting account was available.
 
 ## Parts
 
@@ -15,16 +15,12 @@
 ```bash
 echo "POSTGRES_PASSWORD=$(openssl rand -hex 24)" > .env
 docker compose up -d --build --wait
-docker compose run --rm api python -m scripts.import_catalogue /data/catalogue.xlsx
+docker compose run --rm api python -m scripts.import_abo /tmp/abo --download
 ```
 
-Put the workbook at `data/catalogue.xlsx` first. To host a demonstration without it, replace the last command with:
+The last command downloads about 94 MB from Amazon's open data bucket, checks it, and writes 24,187 products. The import took 80 seconds here when most embeddings already existed. **A first import also computes about 24,000 embeddings on the CPU and takes much longer.** It can be stopped and run again.
 
-```bash
-docker compose run --rm api sh -c "python -m scripts.create_demo_catalogue /tmp/demo.xlsx && python -m scripts.import_catalogue /tmp/demo.xlsx --source demonstration"
-```
-
- Then open http://localhost:3000. Only the site is published. The API and database stay on the internal network.
+Then open http://localhost:3000. Only the site is published. The API and database stay on the internal network.
 
 Put an HTTPS proxy in front and set `SESSION_COOKIE_SECURE=true` and `CORS_ORIGINS=https://your-domain`.
 
@@ -32,7 +28,7 @@ Put an HTTPS proxy in front and set `SESSION_COOKIE_SECURE=true` and `CORS_ORIGI
 
 1. Create a PostgreSQL database that offers pgvector. The first migration runs `CREATE EXTENSION vector`, which needs permission to create extensions.
 2. Deploy `backend/` from its Dockerfile. Run `alembic upgrade head` as the release command, before new code receives traffic. Health check: `/api/health`.
-3. Import the catalogue from your computer, using the production `DATABASE_URL`, or upload the file to the API host for the import only.
+3. Import the catalogue from your computer, using the production `DATABASE_URL`. This also removes the made-up phones if they are there. Product pictures load from Amazon's open data bucket through the site's image optimiser, so the site needs outbound access to it.
 4. Deploy `frontend/` from its Dockerfile, or to a Next.js host with `frontend` as the root folder. Set `BACKEND_URL`.
 5. Check `https://your-domain/api/health`. It should show the expected number of products and `"dense_retrieval": true`.
 
@@ -64,8 +60,8 @@ Site: `BACKEND_URL`, read at run time and never sent to browsers.
 
 ```bash
 cd backend
-uv run python -m scripts.inspect_catalogue        # measure, write nothing
-uv run python -m scripts.import_catalogue         # upsert products, documents and embeddings
+uv run python -m scripts.import_abo ../data/abo --report-only   # count, write nothing
+uv run python -m scripts.import_abo ../data/abo                 # upsert products, documents and embeddings
 uv run python -m scripts.build_embeddings         # only if embeddings failed or the model changed
 ```
 

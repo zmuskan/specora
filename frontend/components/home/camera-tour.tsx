@@ -57,7 +57,7 @@ export function CameraTour({ studio, scene, children }: { studio: ReactNode; sce
         </div>
         <div ref={controls} role="group" aria-label="Camera close-up" inert={!touring} onKeyDown={keys} className={styles.controls}>
           <div aria-live="polite" className="min-w-0">
-            {touring && <><p className="font-serif text-2xl leading-tight tracking-[-0.01em]">{here.title}</p><p className="mt-0.5 text-sm text-porcelain/80">{failed ? "Some close-ups didn’t load. Try again in a moment." : here.note} <span className="sr-only">A render of the product’s own 3D model, not a photograph.</span></p></>}
+            {touring && <><p className="font-serif text-2xl leading-tight tracking-[-0.01em]">{here.title}</p><p className="mt-0.5 text-sm text-porcelain/80">{failed ? "Some close-ups didn’t load. Try again in a moment." : here.note}</p><p className="mt-1 text-caption text-porcelain/75">A render of its 3D model, not a photograph.</p></>}
           </div>
           <div className="flex items-center gap-2.5">
             <button type="button" aria-label="Move back" onClick={() => void goTo(stop - 1)} className={ROUND}><ArrowIcon className="size-5 rotate-180" /></button>

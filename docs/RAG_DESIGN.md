@@ -1,6 +1,6 @@
 # Evidence-grounded answers
 
-Retrieval-augmented generation is used to **explain**, never to decide which phones qualify.
+Retrieval-augmented generation is used to **explain**, never to decide which products qualify.
 
 ```mermaid
 flowchart LR
@@ -15,7 +15,9 @@ flowchart LR
 
 ## Evidence
 
-One item is one fact: phone, field, displayed value, source, catalogue record and row, and stored document. A missing value is evidence too. Its value is "Not listed", and the answer says so.
+One item is one fact: product, field, displayed value, source, catalogue record and row, and stored document. A missing value is evidence too. Its value is "Not listed", and the answer says so. When a specification is not listed but the listing's own text mentions the subject, that sentence is quoted and cited as the listing's words.
+
+Each source carries its name, licence and credit, shown under "Where this comes from".
 
 ## Writing the answer
 
@@ -35,13 +37,13 @@ If the model fails or is too slow, the rules write the answer, the model is not 
 | "Alternatives to the Alder Pro 4G", "something cheaper than this one" | In-stock phones near that price, or below it, with the same 5G support and every requirement kept |
 | "Which one…" with nothing shown | It asks what to compare instead of guessing |
 
-These answers are worded from facts like any other, and none of them changes which phones are eligible.
+These answers are worded from facts like any other, and none of them changes which products are eligible.
 
 ## Validation rejects
 
 - a missing or unknown citation
 - a number that is not in the cited evidence or in the shopper's own request
-- a phone name that is not cited
+- a product name that is not cited
 - a topic whose field is not cited, such as warranty or NFC
 - a yes or no that contradicts the cited value
 - praise, running time, benchmarks, reviews, discounts and other claims a catalogue cannot support
@@ -50,7 +52,7 @@ Limits: when one sentence cites the same yes/no field for several phones, it doe
 
 ## Specification questions
 
-"What does IP68 mean?" retrieves a guide by its terms, then by meaning. The guide text is quoted unchanged. Guides never count as evidence about a phone.
+"What does IP68 mean?" retrieves a guide by its terms, then by meaning. The guide text is quoted unchanged. Guides never count as evidence about a product. "What is the thread count of the first one?" asks about that product, so it is answered from its record, not from a guide.
 
 ## Model-assisted reading of requests
 

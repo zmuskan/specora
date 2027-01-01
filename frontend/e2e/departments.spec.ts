@@ -64,6 +64,8 @@ test("Shoppie keeps to one department until asked to leave it", async ({ page })
   await expect(page).toHaveURL(/headphones/);
   await ask("Only show products with Bluetooth.");
   await expect(page).toHaveURL(/headphones.*bluetooth/);
+  // Its own change is not reported back as someone else's.
+  await expect(shoppie.getByText(/Your requirements changed/)).toHaveCount(0);
   await ask("Lightest first");
   await expect(page).toHaveURL(/headphones.*bluetooth.*sort_by=weight_low/);
   await ask("Find a coffee machine for a small kitchen");

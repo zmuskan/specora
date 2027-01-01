@@ -602,6 +602,15 @@ def _fields_in(text: str) -> list[str]:
     return [name for name, pattern in FIELD_WORDS.items() if re.search(rf"\b(?:{pattern})\b", text)]
 
 
+# Left out of the shop on purpose. Without this, "running shoes" would come back as shoe racks.
+NOT_SOLD = re.compile(
+    r"\b(?:clothes|clothing|apparel|shirts?|t-?shirts?|dress(?:es)?|skirts?|jeans|trousers|leggings|hoodies?|sweaters?|jackets?|lingerie|underwear|socks?|pyjamas?|pajamas?|kurtas?|sarees?|shoes?|sneakers?|trainers|sandals?|slippers?|necklaces?|earrings?|bracelets?|handbags?)\b"
+)
+NOT_SOLD_BUT = re.compile(
+    r"\b(?:racks?|hangers?|organi[sz]ers?|storage|cabinets?|bench(?:es)?|shel(?:f|ves)|hooks?|stands?|trees?|trays?|box(?:es)?|closets?|baskets?|bins?|covers?|irons?|steamers?|rails?|bags?|dryers?|drying|airers?|for)\b"
+)
+
+
 def interpret(
     text: str,
     vocabulary: Vocabulary,
@@ -733,6 +742,11 @@ def interpret(
         _stock_rule(message)
         _brand_rules(message, vocabulary)
         wanted = shelves.read(message, vocabulary.phone_models, current)
+        if NOT_SOLD.search(lowered) and not (wanted.kinds or NOT_SOLD_BUT.search(lowered)):
+            return Interpretation(
+                "clarify",
+                clarification="Specora has no clothing, shoes or jewellery. What else are you looking for?",
+            )
     about_phones = "phones" in (wanted.categories or ([] if wanted.kinds else current))
     if vocabulary.phones_only or about_phones:
         _flag_rules(message)

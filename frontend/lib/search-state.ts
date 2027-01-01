@@ -104,7 +104,7 @@ export function activeChips(state: ShoppingState, filters: FilterStep[], asked?:
 /** Keep only parameters the API accepts. Anything else in a hand-edited URL is ignored. */
 export function readSearchParams(raw: Record<string, string | string[] | undefined>): URLSearchParams {
   const allowed = new Set([
-    "q", "interpret", "page", "sort_by", "preferences", ...Object.keys(EMPTY_STATE.constraints),
+    "q", "interpret", "page", "sort_by", "preferences", "kind_words", ...Object.keys(EMPTY_STATE.constraints),
   ]);
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(raw)) {

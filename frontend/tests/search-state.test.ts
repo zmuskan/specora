@@ -26,6 +26,13 @@ describe("search state in the address", () => {
     expect(params.toString()).toBe("q=phone&brands_include=A&brands_include=B");
   });
 
+  it("reads back every part of a state it can write", () => {
+    const full = { ...withAttribute(withConstraint(EMPTY_STATE, "kinds", ["desk"]), "colour", "Black"), kind_words: "computer table", search_text: "oak", preferences: ["battery" as const], sort_by: "price_low" as const };
+    const written = stateToParams(full);
+    const raw = Object.fromEntries([...new Set(written.keys())].map((key) => [key, written.getAll(key)]));
+    expect([...readSearchParams(raw)].sort()).toEqual([...written].sort());
+  });
+
   it("removes one category fact without touching the others", () => {
     const desk = withAttribute(withAttribute(EMPTY_STATE, "width_cm", "<=120"), "colour", "Black");
     const [width] = activeChips(desk, [{ key: "width_cm", label: "Width: up to 120 cm" } as FilterStep]);

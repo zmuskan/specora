@@ -22,8 +22,8 @@ flowchart LR
 
 1. The message is read into a `ShoppingState`: must-haves, preferences in order, sort, and leftover words.
 2. Must-haves become SQL. Comparing with NULL is never true, so an unlisted value cannot pass.
-3. If words are left, retrieval runs **only among eligible phones**. It can reorder or narrow them, never add one.
-4. Phones are ranked by relevance and by the prototype's preference formula.
+3. If words are left, retrieval runs **only among eligible products**. It can reorder or narrow them, never add one.
+4. Products are ranked by relevance. Phones also use the prototype's preference formula.
 5. Each explanation is built from catalogue facts, and every sentence cites them. Sentences their citations do not support are removed.
 
 ## Backend modules (`backend/app`)
@@ -33,28 +33,40 @@ flowchart LR
 | `api/` | HTTP only: parameters, status codes, session cookie, rate limits |
 | `schemas/` | Request, response and shopping-state contracts |
 | `repositories/products.py` | The only place that decides eligibility |
-| `services/ingestion` | Read and validate the workbook, upsert, build documents and embeddings |
-| `services/query_understanding` | `rules.py` (default), `model.py` (optional), `interpretation.py` (apply changes to state) |
+| `services/ingestion` | One reader per source (`abo*.py`, `catalogue_file.py`), then shared upsert, documents and embeddings in `pipeline.py` |
+| `services/query_understanding` | `rules.py` (default), `shelves.py` (categories, kinds and their specifications), `model.py` (optional), `interpretation.py` (apply changes to state) |
 | `services/retrieval` | BM25, embeddings, fusion, reranking |
 | `services/ranking` | Preference scoring |
 | `services/rag` | Evidence, claims, validation, providers, Shoppie |
 | `services/recommendations` | The pipeline above |
-| `services/catalogue` | Display rules, categories, and where a phone stands among the others |
+| `services/catalogue` | `taxonomy.py` (categories and what each can be filtered by), `kinds.py` (what a thing is), `fields.py` (every specification, its unit and wording), `sources.py` (licence and credit), display rules |
 | `services/comparison`, `services/cart` | Comparison rows, cart and checkout preview |
 | `evaluation/` | Metrics and the constraint checker |
+
+## Product model
+
+One product table serves every category. What differs between a lamp and a suitcase lives in three places:
+
+- **Category**: the shelf, such as lighting. It decides which filters and comparison rows exist. A sofa is never asked for its RAM.
+- **Kind**: the thing itself, such as table lamp. Asking for a monitor never returns a monitor stand.
+- **Attributes**: the specifications that are listed, in JSONB, each with the words it was read from. A missing key means not listed.
+
+Filters use one small grammar in the address and the API: `attributes=width_cm:<=120`, `bluetooth:yes`, `colour:Black|White`. Phones keep their own typed table from the prototype.
 
 ## Database
 
 | Table | Holds |
 |---|---|
 | `catalogue_imports` | File name, SHA-256 and validation report of each import |
-| `products`, `product_specifications` | Product facts. NULL means not listed |
+| `products` | Product facts for every category, with attributes and where each came from. Price and stock stay empty when the source has none |
+| `product_source_records` | The source's original record, unchanged, and the listings grouped into it |
+| `product_specifications` | Phone specifications. NULL means not listed |
 | `product_documents` | Searchable text with its source record |
 | `product_embeddings` | Vectors with model name, version and dimension |
 | `search_queries`, `search_events` | Search text and the products shown. No session or user is stored |
 | `shopping_sessions`, `cart_items` | Anonymous session, conversation state and cart |
 
-Phones missing from a later import are marked inactive, not deleted.
+Products missing from a later import of the same source are marked inactive, not deleted.
 
 ## Frontend (`frontend`)
 
@@ -88,5 +100,5 @@ The browser only talks to the site. `/api/*` is forwarded to `BACKEND_URL`, so t
 ## Choices
 
 - **No LangChain or LangGraph.** The flow is a straight line of plain functions.
-- **No approximate vector index.** Exact search is fast for a few thousand vectors and never misses a match under filters. Add HNSW if the catalogue grows to tens of thousands.
+- **No approximate vector index.** Exact search over about 24,000 products never misses a match under filters. A whole search took 74 ms at the median and 247 ms at the 95th percentile here. Add HNSW if that becomes too slow.
 - **BM25 in Python**, rebuilt when the catalogue changes. It gives true BM25 ranking. Each API process holds its own copy.

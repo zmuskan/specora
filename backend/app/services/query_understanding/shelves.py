@@ -511,4 +511,17 @@ FEATURE_NAMES = {
 
 
 def fields_in(text: str) -> list[str]:
-    return [k for k, words in FIELD_WORDS.items() if re.search(rf"\b(?:{words})\b", text)]
+    """The facts a message names. "Bluetooth version" is that fact, not also "Bluetooth"."""
+    found = {
+        key: [m.span() for m in re.finditer(rf"\b(?:{words})\b", text)]
+        for key, words in FIELD_WORDS.items()
+    }
+    spans = {span for matches in found.values() for span in matches}
+    return [
+        key
+        for key, matches in found.items()
+        if any(
+            not any(a <= start and end <= b and (a, b) != (start, end) for a, b in spans)
+            for start, end in matches
+        )
+    ]
