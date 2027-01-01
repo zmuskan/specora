@@ -24,7 +24,7 @@ def soften(picture: Image.Image) -> Image.Image:
 
 
 for source in sorted(Path(sys.argv[1]).glob("[a-z]*.png")):
-    scene = source.stem in {"hero", "studio", "trio"}
+    scene = source.stem in {"studio", "trio"}
     target = (ASSETS / "scenes" if scene else PUBLIC / "devices") / f"{source.stem}.webp"
     target.parent.mkdir(parents=True, exist_ok=True)
     image = Image.open(source)

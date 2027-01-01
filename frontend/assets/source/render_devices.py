@@ -332,37 +332,6 @@ def product(kind: str, finish: str, view: str) -> None:
     save(scene, f"{kind}-{finish}-{view}", 880, 1100)
 
 
-def hero() -> None:
-    scene = start("#f3f1ec", 0.42, False)
-    wall = material("wall", "#e9e6df", Roughness=0.95)
-    stone = material("stone", "#dad6cd", Roughness=0.85)
-    block((120, 120, 1), (0, 20, -0.5), wall)
-    block((120, 1, 90), (0, 15, 40), wall)
-    block((11.5, 8.5, 4.6), (4.4, 2.2, 2.3), stone, 0.05, -14)
-    block((17, 6.5, 1.5), (-1.5, -2.6, 0.75), stone, 0.05, 5)
-    tall = phone("forest", "pro")
-    tall.rotation_euler = (math.radians(-7), 0, math.radians(180 + 20))
-    tall.location = (4.6, 1.3, 4.6 + BODIES["pro"].height / 2 - 0.05)
-    near = phone("porcelain", "air")
-    near.rotation_euler = (math.radians(-9), 0, math.radians(-22))
-    near.location = (-3.0, -2.5, 1.5 + BODIES["air"].height / 2 - 0.1)
-    # Low window light from the left, with two bars so it falls in panes.
-    sun = bpy.data.lights.new("sun", "SUN")
-    sun.energy, sun.angle, sun.color = 2.3, math.radians(2.2), linear("#fff3e4")[:3]
-    lamp = bpy.data.objects.new("sun", sun)
-    lamp.rotation_euler = Vector((0.80, 0.62, -0.62)).to_track_quat("-Z", "Y").to_euler()
-    bpy.context.collection.objects.link(lamp)
-    bar = material("bar", "#808080", Roughness=1)
-    origin = Vector((-40, -31, 39))
-    for offset in (-10.5, 9.5):
-        frame = block((1.6, 1.6, 80), origin + Vector((offset * 0.61, -offset * 0.79, 0)), bar)
-        frame.visible_camera = frame.visible_glossy = False
-    area((-18, -16, 22), (0, 0, 8), 16, 1100, "#fffaf2")
-    area((20, -10, 12), (2, 0, 9), 5, 500, "#edf1f2", 18)
-    camera((-3, -58, 13.5), (0.9, 0, 10.6), 74)
-    save(scene, "hero", 1500, 1800)
-
-
 def studio() -> None:
     """A dark close-up of edges and lenses for the Shoppie section."""
     scene = start("#20231f", 0.5, False)
@@ -394,13 +363,14 @@ def trio() -> None:
     save(scene, "trio", 1800, 1200)
 
 
-JOBS = {"hero": hero, "studio": studio, "trio": trio}
+JOBS = {"studio": studio, "trio": trio}
 for shape, details in BODIES.items():
     for shade in details.finishes:
         for angle in ("back", "front", "edge", "detail"):
             JOBS[f"{shape}-{shade}-{angle}"] = lambda k=shape, f=shade, a=angle: product(k, f, a)
 
-OUT.mkdir(parents=True, exist_ok=True)
-for job, run in JOBS.items():
-    if not ONLY or job in ONLY:
-        run()
+if __name__ == "__main__":
+    OUT.mkdir(parents=True, exist_ok=True)
+    for job, run in JOBS.items():
+        if not ONLY or job in ONLY:
+            run()
