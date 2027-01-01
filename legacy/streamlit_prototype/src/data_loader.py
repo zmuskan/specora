@@ -4,7 +4,7 @@ import pandas as pd
 
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
-DATA_PATH = PROJECT_ROOT / "data" / "catalogue.xlsx"
+DATA_PATH = PROJECT_ROOT.parent.parent / "data" / "catalogue.xlsx"
 
 
 def load_catalogue(path=DATA_PATH):
