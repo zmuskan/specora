@@ -42,6 +42,13 @@
   }
 }
 
+@layer base {
+  /* Each brand's own tone is set in the page head. This is for a brand not listed there. */
+  [data-brand] {
+    background-color: #d6dbd7;
+  }
+}
+
 @layer components {
   /* Prices look like the yellow shelf labels in a shop. */
   .shelf-label {

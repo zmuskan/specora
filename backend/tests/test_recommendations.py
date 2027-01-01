@@ -107,10 +107,15 @@ def test_order_matches_the_prototype_formula(db):
     ):
         old = rank_products(frame, preferences)
         new = rank(products, ShoppingState(preferences=preferences), None)
-        assert [r.product.id for r in new] == old["id"].tolist()
-        assert [r.preference for r in new] == pytest.approx(
-            old["Recommendation Score"].tolist(), abs=1e-3
-        )
+        # The one intended difference: out-of-stock phones move behind the rest, in the same order.
+        gone = {p.id for p in products if p.availability == "out_of_stock"}
+        before = old["id"].tolist()
+        assert gone and [r.product.id for r in new] == [
+            *(i for i in before if i not in gone),
+            *(i for i in before if i in gone),
+        ]
+        scores = dict(zip(before, old["Recommendation Score"], strict=True))
+        assert {r.product.id: r.preference for r in new} == pytest.approx(scores, abs=1e-3)
 
 
 def test_balanced_and_performance_tiers_are_scored(db):

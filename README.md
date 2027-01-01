@@ -6,14 +6,14 @@ A smartphone shop that understands requests written in plain language, checks ev
 
 ![Search results for "5G phone under ₹35,000 with good battery"](docs/images/search.png)
 
-*All screenshots use 60 made-up test phones, which is what the yellow banner says. The shop's own catalogue is private and is not in this repository.*
+*The phones shown are 60 made-up sample records, and the bar at the top of every page says so. The original catalogue is private and is not in this repository.*
 
 ## Status
 
 | | |
 |---|---|
 | Working and tested | Catalogue import, filters, lexical, semantic and hybrid search, cited answers, Shoppie, comparison, cart, checkout preview, phone and desktop layouts, containers |
-| Waiting for a file | Importing the real `catalogue.xlsx`. It was not available, so only test phones have been imported |
+| Waiting for a file | Importing the real `catalogue.xlsx`. It was not available, so the shop runs on a labelled demonstration catalogue |
 | Not evaluated | The optional language model. It is tested with simulated responses only |
 | Not done | Public hosting. Orders and payments are not part of this project |
 
@@ -23,6 +23,7 @@ A smartphone shop that understands requests written in plain language, checks ev
 - **Strict must-haves.** A phone with an unlisted value never passes, and the page shows how many each requirement removed.
 - **Shoppie.** A guide that remembers earlier requirements: "only Cedar", "now prioritise battery", "remove my budget". It also compares phones and explains specifications.
 - **Sources.** Every product statement cites a catalogue record. Missing values are shown as "Not listed", never as "No".
+- **Browsing.** Brand menu, category shelves, filters, sorting, recently viewed phones and similarly priced phones. Product pages show where a phone is ahead of the others and what is worth checking, as plain counts of listed values.
 - **Comparison** of up to three phones, a **cart** that survives a reload, and a **checkout preview** that places no order.
 
 | Shoppie | Comparison |
@@ -51,7 +52,7 @@ flowchart LR
 
 - **Retrieval.** BM25 and BGE-small embeddings in pgvector, joined by reciprocal rank fusion, then reranked. Runs only among eligible phones. [Design](docs/RETRIEVAL_DESIGN.md)
 - **Evidence-grounded answers.** Sentences are built from catalogue facts and checked against their citations. A language model is optional, and its answer is discarded if any sentence fails the check. [Design](docs/RAG_DESIGN.md)
-- **Recommendations.** The original prototype's preference formula: percentile rank × weight × position, ties going to the lower price. Megapixels never count as photo quality.
+- **Recommendations.** The original prototype's preference formula: percentile rank × weight × position, ties going to the lower price. Out-of-stock phones come last. Megapixels never count as photo quality.
 
 More in [Architecture](docs/ARCHITECTURE.md).
 
@@ -94,11 +95,11 @@ npm ci
 npm run dev                                    # http://localhost:3000
 ```
 
-**No catalogue?** Use the made-up test phones instead of the two catalogue commands:
+**No catalogue?** Use the demonstration catalogue instead of the two catalogue commands. Every page then says the phones are samples. Importing the real workbook later replaces them:
 
 ```bash
-uv run python -m tests.fixture_catalogue ../data/test-fixture.xlsx
-uv run python -m scripts.import_catalogue ../data/test-fixture.xlsx --source test-fixture
+uv run python -m scripts.create_demo_catalogue
+uv run python -m scripts.import_catalogue ../data/demo-catalogue.xlsx --source demonstration
 ```
 
 Settings have working local defaults. They are listed in `backend/.env.example`, `frontend/.env.example` and [Deployment](docs/DEPLOYMENT.md#settings).
@@ -111,13 +112,13 @@ cd frontend && npm run lint && npm run typecheck && npm test && npm run build
 cd frontend && npx playwright install chromium && npm run e2e
 ```
 
-The end-to-end tests need the API running with the test phones and `RATE_LIMIT_PER_MINUTE=5000`.
+The end-to-end tests need the API running with the demonstration catalogue and `RATE_LIMIT_PER_MINUTE=5000`.
 
 | Suite | Last result (2027-01-01) |
 |---|---|
-| Backend | 149 passed |
-| Frontend unit | 16 passed |
-| End to end, desktop and phone, with accessibility checks | 24 passed, also against the containers |
+| Backend | 150 passed |
+| Frontend unit | 18 passed |
+| End to end, desktop and phone, with accessibility checks | 28 passed, also against the containers |
 
 ## Measured results
 
@@ -130,7 +131,7 @@ The end-to-end tests need the API running with the test phones and `RATE_LIMIT_P
 
 Embeddings alone scored highest. The difference from the shop's hybrid is within the margin of error, and the hybrid is kept for exact model names and for when embeddings are unavailable.
 
-Across 1,000 random searches of the test phones, no must-have was broken. See the [Evaluation report](docs/EVALUATION_REPORT.md) for methods and limits.
+Across 1,000 random searches of the demonstration catalogue, no must-have was broken. See the [Evaluation report](docs/EVALUATION_REPORT.md) for methods and limits.
 
 ## API
 
@@ -158,7 +159,7 @@ See the [Dataset card](docs/DATASET_CARD.md).
 ## Known limitations
 
 - The real catalogue has not been imported or measured.
-- There are no product photos, so cards show none. Add an Image URL column to show them.
+- There are no product photos, so cards show the model name on a brand colour. Add an Image URL column to show photos.
 - "More than 8GB" is treated as "8GB or more".
 - Shoppie keeps earlier requirements until you change them or say "start over".
 - English only. Requests are read by rules, so unusual wording may be treated as search words.

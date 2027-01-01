@@ -326,8 +326,8 @@ export interface components {
         CatalogueInfo: {
             /** Source */
             source: string | null;
-            /** Is Test Data */
-            is_test_data: boolean;
+            /** Is Demonstration */
+            is_demonstration: boolean;
             /** Products */
             products: number;
         };
@@ -557,6 +557,8 @@ export interface components {
             availability: "in_stock" | "out_of_stock" | "unknown";
             /** Image Url */
             image_url: string | null;
+            /** Lead Feature */
+            lead_feature: string | null;
             /** Highlights */
             highlights: components["schemas"]["SpecValue"][];
         };
@@ -579,6 +581,8 @@ export interface components {
             availability: "in_stock" | "out_of_stock" | "unknown";
             /** Image Url */
             image_url: string | null;
+            /** Lead Feature */
+            lead_feature: string | null;
             /** Highlights */
             highlights: components["schemas"]["SpecValue"][];
             /** Description */
@@ -593,6 +597,10 @@ export interface components {
             source: string;
             /** Source Record */
             source_record: string;
+            /** Strengths */
+            strengths: string[];
+            /** Considerations */
+            considerations: string[];
             /** Related */
             related: components["schemas"]["ProductCard"][];
         };

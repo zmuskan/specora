@@ -6,8 +6,12 @@ import { cache } from "react";
 import { ProductActions } from "@/components/products/product-actions";
 import { ProductCard } from "@/components/products/product-card";
 import { ProductImage } from "@/components/products/product-image";
+import { RememberView } from "@/components/products/recently-viewed";
+import { Specifications, Standing } from "@/components/products/specifications";
 import { Stock } from "@/components/products/stock";
 import { ApiError } from "@/lib/api";
+import { brandKey, modelName } from "@/lib/brand";
+import { brandHref } from "@/lib/search-state";
 import { load } from "@/lib/server-api";
 
 type Props = { params: Promise<{ id: string }> };
@@ -34,13 +38,17 @@ export default async function ProductPage({ params }: Props) {
       <nav aria-label="Breadcrumb" className="text-sm text-muted">
         <Link href="/search" className="inline-flex min-h-9 items-center hover:text-brand">All phones</Link>
         <span aria-hidden="true"> / </span>
-        <Link href={`/search?interpret=false&brands_include=${encodeURIComponent(product.brand)}`} className="inline-flex min-h-9 items-center hover:text-brand">{product.brand}</Link>
+        <Link href={brandHref(product.brand)} className="inline-flex min-h-9 items-center hover:text-brand">{product.brand}</Link>
       </nav>
 
       <div className="mt-4 grid gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
         <section className="lg:sticky lg:top-24 lg:self-start">
           <ProductImage src={product.image_url} alt={product.title} className="mb-6 max-h-96 border border-line" />
-          <h1 className="text-4xl font-extrabold leading-none sm:text-5xl">{product.title}</h1>
+          <RememberView id={product.id} title={product.title} brand={product.brand} />
+          <h1 aria-label={product.title} className="flex min-h-56 flex-col justify-between gap-8 p-5 sm:min-h-64 sm:p-6" data-brand={brandKey(product.brand)}>
+            <span className="text-lg font-semibold">{product.brand}</span>
+            <span className="text-6xl font-extrabold leading-[0.9] [font-stretch:72%] sm:text-7xl">{modelName(product.title, product.brand)}</span>
+          </h1>
           <div className="mt-5 flex flex-wrap items-center gap-4">
             <span className="shelf-label text-3xl">{product.price_display}</span>
             <Stock availability={product.availability} />
@@ -64,23 +72,10 @@ export default async function ProductPage({ params }: Props) {
           )}
         </section>
 
-        <section>
-          <h2 className="text-2xl font-bold">Specifications</h2>
-          <table className="mt-3 w-full border-collapse bg-card text-left">
-            <tbody>
-              {[...product.specifications, ...Object.entries(product.other_attributes).map(([label, value]) => ({ key: label, label, value, listed: true }))].map((spec) => (
-                <tr key={spec.key} className="border-b border-line">
-                  <th scope="row" className="w-1/2 px-3 py-2.5 font-normal text-muted sm:px-4">{spec.label}</th>
-                  <td className={`px-3 py-2.5 sm:px-4 ${spec.listed ? "font-semibold tabular-nums" : "text-muted"}`}>{spec.value}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <p className="mt-3 text-sm text-muted">
-            From catalogue record {product.source_record} ({product.source}). “Not listed” means the record has no value.
-            Megapixels don&rsquo;t show photo quality, and battery capacity isn&rsquo;t running time.
-          </p>
-        </section>
+        <div>
+          <Standing product={product} />
+          <Specifications product={product} />
+        </div>
       </div>
 
       {product.related.length > 0 && (

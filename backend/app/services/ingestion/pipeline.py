@@ -45,6 +45,9 @@ def _assign(target: Any, values: dict[str, Any], names: tuple[str, ...]) -> bool
     return changed
 
 
+DEMO_SOURCE = "demonstration"  # made-up phones; the site labels them on every page
+
+
 def import_catalogue(db: Session, parsed: ParsedCatalogue, source: str) -> dict[str, Any]:
     """Make the shop's catalogue match the file. Runs in the caller's transaction.
 

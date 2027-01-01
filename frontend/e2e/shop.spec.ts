@@ -123,3 +123,33 @@ for (const path of ["/", "/search?q=5G+phone+under+35000", "/products/FX005", "/
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
   });
 }
+
+test("every page says nothing can be bought", async ({ page }) => {
+  for (const path of ["/", "/search", "/products/FX005", "/compare", "/cart", "/checkout"]) {
+    await page.goto(path);
+    await expect(page.getByText("These are sample phones, not real products. Nothing can be bought.")).toBeVisible();
+  }
+});
+
+test("browse by brand and category, then return to a viewed phone", async ({ page }) => {
+  await page.goto("/");
+  const shop = page.getByRole("navigation", { name: "Shop by" });
+  await shop.getByRole("button", { name: "Brands" }).click();
+  await page.keyboard.press("Escape");
+  await expect(shop.getByRole("list", { name: "Brands" })).toHaveCount(0);
+  await shop.getByRole("button", { name: "Brands" }).click();
+  await shop.getByRole("link", { name: /^Maple/ }).click();
+  await expect(page).toHaveURL(/brands_include=Maple/);
+  await expect(results(page)).toHaveCount(12);
+  for (const card of await results(page).all()) await expect(card).toContainText("Maple");
+
+  await shop.getByRole("link", { name: "5G phones" }).click();
+  await expect(page.getByRole("link", { name: "Remove 5G" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Remove Brand: Maple" })).toHaveCount(0);
+  const name = await results(page).first().getByRole("heading").first().getByRole("link").getAttribute("aria-label");
+  await results(page).first().getByRole("heading").first().getByRole("link").click();
+  await expect(page.getByRole("heading", { level: 1, name: name! })).toBeVisible();
+  await expect(page.getByRole("region", { name: "How it compares here" })).toBeVisible();
+  await page.getByRole("link", { name: "Specora" }).first().click();
+  await expect(page.getByRole("heading", { name: "Recently viewed" })).toBeVisible();
+});

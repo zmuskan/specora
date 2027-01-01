@@ -16,7 +16,8 @@ It is kept in `legacy/streamlit_prototype/` with its original README, tests and 
 |---|---|
 | Unknown values never satisfy a must-have | Filtering moved from pandas to SQL |
 | Preference formula and price tie-break | Added the "Balanced" and "Performance" tiers, which the prototype scored as zero |
-| Megapixels never rank cameras | Explanations are now shown, with sources |
+| Megapixels never rank cameras | Out-of-stock phones are listed last in "Best match" |
+| Explanations are generated from catalogue values | Explanations are now shown, with sources |
 | Compare three phones, "Not listed" | Cart and conversation persist in a database |
 | Checkout is only a preview | Out-of-stock phones cannot be added to the cart |
 | The name Shoppie | Streamlit replaced by Next.js and FastAPI |

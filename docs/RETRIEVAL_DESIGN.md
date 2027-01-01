@@ -33,7 +33,7 @@ Running the model needs no GPU. The model is about 130 MB, and the API container
 
 ## Ranking
 
-Without search words, the order is the prototype's: preference score, then lower price. The preference score is percentile rank × weight × position. Tests check parity with the original code.
+Without search words, the order is the prototype's: preference score, then lower price. The preference score is percentile rank × weight × position. Tests check parity with the original code. One difference is deliberate: in "Best match", phones listed as out of stock come after the rest, so the first suggestion is one a shopper could choose.
 
 With words and preferences, the score is 60% relevance and 40% preference. Camera megapixels never affect the order, because they do not show photo quality.
 

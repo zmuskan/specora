@@ -18,7 +18,12 @@ from app.core.config import get_settings
 from app.db.session import get_engine, session_factory
 from app.main import create_app
 from app.services.ingestion.catalogue_file import read_catalogue
-from app.services.ingestion.pipeline import build_documents, build_embeddings, import_catalogue
+from app.services.ingestion.pipeline import (
+    DEMO_SOURCE,
+    build_documents,
+    build_embeddings,
+    import_catalogue,
+)
 from app.services.retrieval.embeddings import get_embedding_provider
 from tests.fixture_catalogue import clean_rows, write
 
@@ -33,7 +38,7 @@ def database(tmp_path_factory):
     command.upgrade(Config("alembic.ini"), "head")
     path = write(tmp_path_factory.mktemp("catalogue") / "fixture.xlsx", clean_rows())
     with session_factory().begin() as session:
-        import_catalogue(session, read_catalogue(path), "test-fixture")
+        import_catalogue(session, read_catalogue(path), DEMO_SOURCE)
         build_documents(session)
         build_embeddings(session, get_embedding_provider())
 

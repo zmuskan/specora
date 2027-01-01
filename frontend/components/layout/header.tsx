@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import type { ReactNode } from "react";
 
 import { SearchBox } from "@/components/search/search-box";
 import { useShop } from "@/hooks/use-shop";
@@ -11,12 +12,12 @@ const LINKS = [
   { href: "/compare", label: "Compare" },
 ];
 
-export function Header() {
+export function Header({ children }: { children?: ReactNode }) {
   const path = usePathname();
   const { cart, setAssistantOpen } = useShop();
   const count = cart?.item_count ?? 0;
   return (
-    <header className="sticky top-0 z-30 border-b border-line bg-card">
+    <header className="relative z-30 border-b border-line bg-card lg:sticky lg:top-0">
       <div className="page flex flex-wrap items-center gap-x-5 gap-y-2 py-2.5 lg:flex-nowrap">
         <Link href="/" className="flex min-h-11 items-center text-2xl font-extrabold tracking-tight [font-stretch:80%]">
           Specora
@@ -56,6 +57,7 @@ export function Header() {
           </div>
         )}
       </div>
+      {children}
     </header>
   );
 }

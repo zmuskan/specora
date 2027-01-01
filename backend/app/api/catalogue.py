@@ -24,12 +24,13 @@ from app.schemas.api import (
 from app.schemas.state import Constraints, ShoppingState, SortBy
 from app.services.catalogue.categories import list_categories
 from app.services.catalogue.presenter import card, detail
+from app.services.catalogue.standing import standing
 from app.services.comparison.service import compare
+from app.services.ingestion.pipeline import DEMO_SOURCE
 from app.services.recommendations.engine import rank
 from app.services.retrieval.embeddings import get_embedding_provider
 
 router = APIRouter()
-TEST_SOURCE = "test-fixture"
 RELATED = 4
 
 
@@ -38,7 +39,7 @@ def _info(db) -> CatalogueInfo:
     total = db.scalar(select(func.count()).select_from(Product).where(Product.is_active))
     return CatalogueInfo(
         source=last.source if last else None,
-        is_test_data=bool(last and last.source == TEST_SOURCE),
+        is_demonstration=bool(last and last.source == DEMO_SOURCE),
         products=total or 0,
     )
 
@@ -122,7 +123,7 @@ def product(
     found = get_products(db, [product_id])
     if not found:
         raise ApiError(404, "product_not_found", "That phone is not in the catalogue.")
-    return detail(found[0], _related(db, found[0]))
+    return detail(found[0], _related(db, found[0]), *standing(db, found[0]))
 
 
 @router.get("/categories", response_model=list[Category], tags=["catalogue"])

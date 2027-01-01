@@ -18,7 +18,13 @@ docker compose up -d --build --wait
 docker compose run --rm api python -m scripts.import_catalogue /data/catalogue.xlsx
 ```
 
-Put the workbook at `data/catalogue.xlsx` first. Open http://localhost:3000. Only the site is published. The API and database stay on the internal network.
+Put the workbook at `data/catalogue.xlsx` first. To host a demonstration without it, replace the last command with:
+
+```bash
+docker compose run --rm api sh -c "python -m scripts.create_demo_catalogue /tmp/demo.xlsx && python -m scripts.import_catalogue /tmp/demo.xlsx --source demonstration"
+```
+
+ Then open http://localhost:3000. Only the site is published. The API and database stay on the internal network.
 
 Put an HTTPS proxy in front and set `SESSION_COOKIE_SECURE=true` and `CORS_ORIGINS=https://your-domain`.
 
@@ -28,7 +34,7 @@ Put an HTTPS proxy in front and set `SESSION_COOKIE_SECURE=true` and `CORS_ORIGI
 2. Deploy `backend/` from its Dockerfile. Run `alembic upgrade head` as the release command, before new code receives traffic. Health check: `/api/health`.
 3. Import the catalogue from your computer, using the production `DATABASE_URL`, or upload the file to the API host for the import only.
 4. Deploy `frontend/` from its Dockerfile, or to a Next.js host with `frontend` as the root folder. Set `BACKEND_URL`.
-5. Check `https://your-domain/api/health`. It should show `"is_test_data": false`, the expected number of products and `"dense_retrieval": true`.
+5. Check `https://your-domain/api/health`. It should show the expected number of products and `"dense_retrieval": true`.
 
 Without Docker: `uv sync --no-default-groups` then `uvicorn app.main:app` for the API, and `npm ci && npm run build && npm start` for the site.
 
@@ -38,7 +44,7 @@ API:
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `APP_ENV` | `development` (`production` in the image) | Production requires `DATABASE_URL`, rejects `*` in CORS and refuses test phones |
+| `APP_ENV` | `development` (`production` in the image) | Production requires `DATABASE_URL` and rejects `*` in CORS |
 | `DATABASE_URL` | local database | `postgres://` and `postgresql://` both work |
 | `CORS_ORIGINS` | `http://localhost:3000` | Comma-separated. Only matters if browsers call the API directly |
 | `SESSION_COOKIE_SECURE` | `false` | Set to `true` on HTTPS |

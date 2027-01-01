@@ -1,4 +1,4 @@
-import type { Constraints, FilterStep, ShoppingState } from "@/types/api";
+import type { Category, Constraints, FilterStep, ShoppingState } from "@/types/api";
 
 export type ConstraintKey = keyof Constraints;
 
@@ -44,6 +44,14 @@ export function withConstraint<K extends ConstraintKey>(
 ): ShoppingState {
   return { ...state, constraints: { ...state.constraints, [key]: value } };
 }
+
+export const brandHref = (name: string) => searchHref(withConstraint(EMPTY_STATE, "brands_include", [name]));
+
+export const categoryHref = (category: Pick<Category, "constraints">) =>
+  searchHref({
+    ...EMPTY_STATE,
+    constraints: { ...EMPTY_STATE.constraints, ...(category.constraints as Partial<Constraints>) },
+  });
 
 export const withoutConstraint = (state: ShoppingState, key: ConstraintKey) =>
   withConstraint(state, key, EMPTY_STATE.constraints[key]);

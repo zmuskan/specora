@@ -7,7 +7,7 @@ const spec = (key: string, label: string, value: string | null) => ({
 /** Made up for tests. */
 export const phone = (over: Partial<ProductCard> = {}): ProductCard => ({
   id: "FX001", title: "Alder Lite 4G", brand: "Alder", price: 12999, currency: "INR",
-  price_display: "₹12,999", availability: "in_stock", image_url: null,
+  price_display: "₹12,999", availability: "in_stock", image_url: null, lead_feature: "Large text mode",
   highlights: [
     spec("ram_gb", "RAM", "8 GB"), spec("storage_gb", "Storage", "128 GB"),
     spec("battery_mah", "Battery capacity", "5000 mAh"), spec("supports_5g", "5G", "No"),

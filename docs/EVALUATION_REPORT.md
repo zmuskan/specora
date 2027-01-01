@@ -40,15 +40,15 @@ Median time per query: BM25 3.5 ms, dense 33 ms, feature reranking 1.8 ms, cross
 
 ## 2. Must-haves
 
-1,000 random combinations of requirements on the 60 test phones, checked by separate code that does not share the SQL.
+1,000 random combinations of requirements on the 60 phones of the demonstration catalogue, checked by separate code that does not share the SQL.
 
 | Measure | Result |
 |---|---|
-| Phones returned | 17,300 |
+| Phones returned | 18,473 |
 | Violation rate | 0% |
 | Satisfaction rate | 100% |
 | Eligible phones missed | 0% |
-| Phones with unlisted NFC returned when NFC was required | 0 (19 such phones) |
+| Phones with unlisted NFC returned when NFC was required | 0 (20 such phones) |
 
 The random requirements include excluded brands, "must not have" and price ranges. The automated tests repeat this with 500 searches on every run.
 
@@ -61,7 +61,7 @@ The random requirements include excluded brands, "must not have" and price range
 | Evidence precision, recall | 100%, 100% |
 | Citation coverage | 100% of 420 sentences |
 | Unsupported sentences | 0% |
-| Missing values admitted | 26 of 26 |
+| Missing values admitted | 29 of 29 |
 | Right guide found for reworded specification questions | 8 of 8 |
 
 Rules that copy catalogue values should score 100%, so this is a correctness check, not evidence about a model. **No faithfulness score for a language model exists, because none was run.**
@@ -72,14 +72,14 @@ To test the safety net, each true sentence was corrupted, and validation had to 
 |---|---|
 | Citation removed, citation to nothing, other phone named, praise added, running time added | 420 of 420 each |
 | Number changed | 180 of 180 |
-| Yes changed to no, no changed to yes | 48 of 48, 53 of 53 |
+| Yes changed to no, no changed to yes | 51 of 51, 49 of 49 |
 | True sentences wrongly rejected | 0 |
 
 The patterns were improved after this test first exposed a gap, so these numbers show the known corruptions are covered, not that every possible one is.
 
 ## 4. Limitations
 
-- Sections 2 and 3 use 60 made-up phones. They must be rerun on the real catalogue.
+- Sections 2 and 3 use a demonstration catalogue of 60 made-up phones. They show that the software follows its rules. They say **nothing about real recommendation accuracy**, and must be rerun once the original catalogue is imported.
 - 55 test queries give wide intervals.
 - ESCI measures product search in general. It does not show how well Indian shoppers' requests are understood.
 - Query understanding is covered by tests of specific phrases, not by a measured accuracy on real requests.

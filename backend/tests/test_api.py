@@ -16,7 +16,11 @@ def in_stock(client, count=2):
 def test_health_reports_what_is_loaded(client):
     body = client.get("/api/health").json()
     assert body["status"] == "ok"
-    assert body["catalogue"] == {"source": "test-fixture", "is_test_data": True, "products": 60}
+    assert body["catalogue"] == {
+        "source": "demonstration",
+        "is_demonstration": True,
+        "products": 60,
+    }
     assert body["dense_retrieval"] is True and body["generation_provider"] is False
 
 
@@ -249,3 +253,24 @@ def test_no_ollama_anywhere_in_the_backend():
         for path in (root / folder).rglob("*.py"):
             text = path.read_text().lower()
             assert "ollama" not in text and "11434" not in text, path
+
+
+def test_product_standing_matches_the_catalogue(client, db):
+    from sqlalchemy import select
+
+    from app.models import Product
+
+    products = db.scalars(select(Product).where(Product.is_active)).unique().all()
+    checked = 0
+    for product in products:
+        body = client.get(f"/api/products/{product.external_product_id}").json()
+        others = [p for p in products if p.id != product.id]
+        lighter = sum(p.spec.weight_g > product.spec.weight_g for p in others)
+        said = [s for s in body["strengths"] if s.startswith("Lighter than")]
+        assert bool(said) == (lighter >= 0.6 * len(others))
+        if said:
+            checked += 1
+            assert said == [f"Lighter than {lighter} of {len(others)} other phones here"]
+        missing = [s for s in body["considerations"] if s.startswith("Not listed")]
+        assert ("NFC" in "".join(missing)) == (product.spec.supports_nfc is None)
+    assert checked

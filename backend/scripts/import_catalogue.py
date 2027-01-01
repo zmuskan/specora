@@ -8,23 +8,27 @@ import json
 import sys
 from pathlib import Path
 
-from app.core.config import get_settings
 from app.db.session import session_factory
 from app.services.ingestion.catalogue_file import CatalogueError, read_catalogue
-from app.services.ingestion.pipeline import build_documents, build_embeddings, import_catalogue
+from app.services.ingestion.pipeline import (
+    DEMO_SOURCE,
+    build_documents,
+    build_embeddings,
+    import_catalogue,
+)
 from app.services.retrieval.embeddings import EmbeddingUnavailable, get_embedding_provider
-
-TEST_SOURCE = "test-fixture"
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("path", type=Path, nargs="?", default=Path("../data/catalogue.xlsx"))
-    parser.add_argument("--source", default="owner-catalogue", help="provenance label")
+    parser.add_argument(
+        "--source",
+        default="owner-catalogue",
+        help=f'provenance label; use "{DEMO_SOURCE}" for sample phones',
+    )
     parser.add_argument("--skip-embeddings", action="store_true")
     args = parser.parse_args()
-    if args.source == TEST_SOURCE and get_settings().app_env == "production":
-        sys.exit("Test fixtures cannot be imported in production.")
     try:
         parsed = read_catalogue(args.path)
     except CatalogueError as error:

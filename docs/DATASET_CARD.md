@@ -49,9 +49,16 @@ The split is ESCI's own, and no query is in both parts. Products from removed qu
 
 Limitations: these are US queries about real brands, not Indian shoppers or this catalogue. Phone queries are chosen by patterns, so a few are wrong or missed. Unjudged products count as irrelevant. There are no structured prices or specifications.
 
-## 3. Test phones (automated tests and screenshots)
+## 3. Demonstration catalogue (development, hosted demos, tests and screenshots)
 
-60 made-up phones from `backend/tests/fixture_catalogue.py`, with tree names for brands and IDs starting with `FX`. The site shows a "Test data" banner for them, and a production API refuses to import them.
+60 made-up phones, created by `python -m scripts.create_demo_catalogue`. They are **not** a replacement for the original catalogue and not real products.
+
+- Brands are tree names (Alder, Birch, Cedar, Maple, Rowan) and IDs start with `FX`.
+- Values are drawn with a fixed seed from ranges that suit each line, so a "Max" has more memory than a "Lite". Some NFC and water-resistance values are left out on purpose.
+- Imported with `--source demonstration`. Every page then says these are sample phones and nothing can be bought. With any other source, every page still says it is a demonstration shop.
+- Results measured on it describe the software, not real phones or real recommendation accuracy.
+
+Importing the original workbook replaces these phones in the shop.
 
 ## Not used
 

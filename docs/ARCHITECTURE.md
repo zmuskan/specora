@@ -39,6 +39,7 @@ flowchart LR
 | `services/ranking` | Preference scoring |
 | `services/rag` | Evidence, claims, validation, providers, Shoppie |
 | `services/recommendations` | The pipeline above |
+| `services/catalogue` | Display rules, categories, and where a phone stands among the others |
 | `services/comparison`, `services/cart` | Comparison rows, cart and checkout preview |
 | `evaluation/` | Metrics and the constraint checker |
 

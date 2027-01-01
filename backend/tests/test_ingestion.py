@@ -102,7 +102,7 @@ def test_missing_file_and_missing_columns_are_explained(tmp_path):
 
 def test_import_is_idempotent(db, tmp_path):
     same = read_catalogue(write(tmp_path / "same.xlsx", clean_rows()))
-    assert import_catalogue(db, same, "test-fixture") == {
+    assert import_catalogue(db, same, "demonstration") == {
         "created": 0,
         "updated": 0,
         "unchanged": 60,
@@ -119,7 +119,7 @@ def test_a_changed_row_updates_only_its_own_documents_and_embeddings(db, tmp_pat
     rows[0][HEADER.index("Price (INR)")] = 12345
     del rows[-1]
     changes = import_catalogue(
-        db, read_catalogue(write(tmp_path / "new.xlsx", rows)), "test-fixture"
+        db, read_catalogue(write(tmp_path / "new.xlsx", rows)), "demonstration"
     )
     assert changes == {"created": 0, "updated": 1, "unchanged": 58, "deactivated": 1}
     documents = build_documents(db)

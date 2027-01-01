@@ -2,11 +2,13 @@ import Link from "next/link";
 
 import { MessagePanel } from "@/components/common/message-panel";
 import { OpenShoppie } from "@/components/assistant/open-shoppie";
+import { BrandTiles } from "@/components/navigation/brand-tiles";
 import { ProductCard } from "@/components/products/product-card";
+import { RecentlyViewed } from "@/components/products/recently-viewed";
 import { SearchBox } from "@/components/search/search-box";
-import { EMPTY_STATE, searchHref } from "@/lib/search-state";
+import { categoryHref, EMPTY_STATE, searchHref } from "@/lib/search-state";
 import { load } from "@/lib/server-api";
-import type { Category, ProductPage, ShoppingState } from "@/types/api";
+import type { ProductPage } from "@/types/api";
 
 const EXAMPLES = [
   "Under ₹20,000 with 5G",
@@ -14,12 +16,6 @@ const EXAMPLES = [
   "Light phone with a good screen",
   "Largest battery under ₹30,000",
 ];
-
-const categoryHref = (category: Category) =>
-  searchHref({
-    ...EMPTY_STATE,
-    constraints: { ...EMPTY_STATE.constraints, ...(category.constraints as Partial<ShoppingState["constraints"]>) },
-  });
 
 function Row({ title, note, href, page }: { title: string; note: string; href: string; page: ProductPage }) {
   if (page.items.length === 0) return null;
@@ -32,8 +28,9 @@ function Row({ title, note, href, page }: { title: string; note: string; href: s
         </div>
         <Link href={href} className="text-link inline-flex min-h-11 items-center">See all {page.total}</Link>
       </div>
-      <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {page.items.map((product) => <li key={product.id}><ProductCard product={product} /></li>)}
+      {/* One swipeable row on phones, a grid above that. */}
+      <ul className="-mx-4 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-2 sm:gap-4 sm:overflow-visible sm:p-0 lg:grid-cols-4">
+        {page.items.map((product) => <li key={product.id} className="w-[17.5rem] shrink-0 snap-start sm:w-auto"><ProductCard product={product} /></li>)}
       </ul>
     </section>
   );
@@ -42,13 +39,16 @@ function Row({ title, note, href, page }: { title: string; note: string; href: s
 const shelf = (sort: string) => load("/products", { query: new URLSearchParams({ sort_by: sort, in_stock: "true", page_size: "4" }) });
 
 export default async function HomePage() {
-  const data = await Promise.all([load("/categories"), shelf("price_low"), shelf("battery_high")]).catch(() => null);
+  const data = await Promise.all([
+    load("/categories"), shelf("price_low"), shelf("battery_high"), shelf("weight_low"), load("/filters"),
+  ]).catch(() => null);
   const inStock = { ...EMPTY_STATE, constraints: { ...EMPTY_STATE.constraints, in_stock: true } };
   return (
     <>
       <section className="border-b border-line bg-card">
-        <div className="page py-10 sm:py-16">
-          <h1 className="max-w-3xl text-4xl font-extrabold leading-[1.05] sm:text-6xl">
+        <div className="page grid gap-10 py-10 sm:py-14 lg:grid-cols-[minmax(0,7fr)_minmax(0,4fr)] lg:items-center">
+          <div>
+          <h1 className="text-4xl font-extrabold leading-[1.02] sm:text-6xl">
             Say what you need. See which phones qualify.
           </h1>
           <p className="mt-4 max-w-xl text-lg text-muted">
@@ -62,6 +62,8 @@ export default async function HomePage() {
               </li>
             ))}
           </ul>
+          </div>
+          {data && <BrandTiles brands={data[4].brands} total={data[4].total} />}
         </div>
       </section>
 
@@ -106,8 +108,10 @@ export default async function HomePage() {
             </div>
           </section>
           <Row title="Largest listed batteries" note="In stock, by capacity. Capacity is not running time." href={searchHref({ ...inStock, sort_by: "battery_high" })} page={data[2]} />
+          <Row title="Lightest" note="In stock, by listed weight." href={searchHref({ ...inStock, sort_by: "weight_low" })} page={data[3]} />
         </>
       )}
+      <RecentlyViewed />
     </>
   );
 }

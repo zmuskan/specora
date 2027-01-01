@@ -38,6 +38,7 @@ class ProductCard(BaseModel):
     price_display: str
     availability: Literal["in_stock", "out_of_stock", "unknown"]
     image_url: str | None
+    lead_feature: str | None  # the first of the catalogue's key features
     highlights: list[SpecValue]
 
 
@@ -71,6 +72,8 @@ class ProductDetail(ProductCard):
     other_attributes: dict[str, str]
     source: str
     source_record: str
+    strengths: list[str]  # where it stands among the other listed phones
+    considerations: list[str]  # where it trails them, and what is not listed
     related: list[ProductCard]
 
 
@@ -226,7 +229,7 @@ class FilterOptions(BaseModel):
 
 class CatalogueInfo(BaseModel):
     source: str | None
-    is_test_data: bool
+    is_demonstration: bool  # made-up sample phones, not the owner's catalogue
     products: int
 
 

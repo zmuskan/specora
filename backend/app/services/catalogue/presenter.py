@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+
 from app.models import Product
 from app.schemas.api import (
     ClaimItem,
@@ -32,6 +34,11 @@ def spec(product: Product, key: str) -> SpecValue:
     return SpecValue(key=key, label=BY_KEY[key].label, value=shown, listed=shown != NOT_LISTED)
 
 
+def lead_feature(description: str | None, limit: int = 60) -> str | None:
+    first = re.split(r"[;.\n]", description or "", maxsplit=1)[0].strip()
+    return first if 0 < len(first) <= limit else None
+
+
 def card(product: Product) -> ProductCard:
     return ProductCard(
         id=product.external_product_id,
@@ -43,11 +50,14 @@ def card(product: Product) -> ProductCard:
         ),
         availability=product.availability,
         image_url=product.image_url,
+        lead_feature=lead_feature(product.description),
         highlights=[spec(product, key) for key in CARD_FIELDS],
     )
 
 
-def detail(product: Product, related: list[Product]) -> ProductDetail:
+def detail(
+    product: Product, related: list[Product], strengths: list[str], considerations: list[str]
+) -> ProductDetail:
     return ProductDetail(
         **card(product).model_dump(),
         description=product.description,
@@ -55,6 +65,8 @@ def detail(product: Product, related: list[Product]) -> ProductDetail:
         other_attributes={k: str(v) for k, v in product.spec.additional_attributes.items()},
         source=product.source,
         source_record=f"{product.external_product_id}, row {product.source_row}",
+        strengths=strengths,
+        considerations=considerations,
         related=[card(p) for p in related],
     )
 

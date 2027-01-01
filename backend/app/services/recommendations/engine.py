@@ -67,7 +67,11 @@ def _price(product: Product) -> float:
 def rank(
     products: Sequence[Product], state: ShoppingState, retrieval: RetrievalResult | None
 ) -> list[Ranked]:
-    """Same order as the prototype when there is no search text: preference, then lower price."""
+    """Same order as the prototype when there is no search text: preference, then lower price.
+
+    One difference: phones listed as out of stock come after the rest, so the first
+    recommendation is one a shopper could choose.
+    """
     candidates = {c.key: c for c in retrieval.candidates} if retrieval else {}
     preferences = preference_scores(products, state.preferences)
     top_preference = max(preferences, default=0.0)
@@ -95,7 +99,15 @@ def rank(
             return (0, -number if descending else number, -item.score, item.product.id)
 
         return sorted(ranked, key=sort_key)
-    return sorted(ranked, key=lambda r: (-r.score, _price(r.product), r.product.id))
+    return sorted(
+        ranked,
+        key=lambda r: (
+            r.product.availability == "out_of_stock",
+            -r.score,
+            _price(r.product),
+            r.product.id,
+        ),
+    )
 
 
 def select(db: Session, settings: Settings, state: ShoppingState) -> Selection:
