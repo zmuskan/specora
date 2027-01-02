@@ -2,16 +2,39 @@
 __pycache__/
 *.py[cod]
 .pytest_cache/
+.ruff_cache/
 .venv/
 venv/
+*.egg-info/
+.coverage
+.coverage.*
+htmlcov/
 
 # Secrets
 .env
 .env.*
+!.env.example
 .streamlit/secrets.toml
 
-# Local data
-data/catalogue.xlsx
+# Local data: the catalogue, datasets, embeddings, models, reports
+/data/*
+!/data/README.md
+# A small sample of an openly licensed dataset, for the tests
+!/data/abo-sample/
+/models/
+*.parquet
+*.npy
+*.dump
+*.sqlite3
+
+# Frontend
+node_modules/
+.next/
+out/
+next-env.d.ts
+*.tsbuildinfo
+playwright-report/
+test-results/
 
 # Generated files
 .DS_Store

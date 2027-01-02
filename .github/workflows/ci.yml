@@ -1,0 +1,69 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    services:
+      database:
+        image: pgvector/pgvector:pg16
+        env: { POSTGRES_USER: specora, POSTGRES_PASSWORD: specora, POSTGRES_DB: specora_test }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U specora" --health-interval 3s --health-retries 20
+    defaults: { run: { working-directory: backend } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - uses: actions/cache@v4
+        with: { path: models, key: "models-${{ hashFiles('backend/app/core/config.py') }}" }
+      - run: uv sync --frozen
+      - run: uv run ruff check . && uv run ruff format --check .
+      - run: uv run pytest
+
+  frontend:
+    runs-on: ubuntu-latest
+    services:
+      database:
+        image: pgvector/pgvector:pg16
+        env: { POSTGRES_USER: specora, POSTGRES_PASSWORD: specora, POSTGRES_DB: specora }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U specora" --health-interval 3s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: frontend/package-lock.json }
+      - uses: actions/cache@v4
+        with: { path: models, key: "models-${{ hashFiles('backend/app/core/config.py') }}" }
+      - name: Lint, type check, unit tests and build
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run lint
+          npm run typecheck
+          npm test
+          npm run build
+      - name: Start the API with the sample of real records and the made-up phones
+        working-directory: backend
+        env: { RATE_LIMIT_PER_MINUTE: "5000" }
+        run: |
+          uv sync --frozen
+          uv run alembic upgrade head
+          uv run python -m scripts.import_abo --sample
+          uv run python -m scripts.create_demo_catalogue
+          uv run python -m scripts.import_catalogue ../data/demo-catalogue.xlsx --source demonstration
+          # Not "uv run": it holds the cache lock while the server runs, and the cleanup step needs it.
+          nohup .venv/bin/uvicorn app.main:app --port 8000 > api.log 2>&1 &
+          curl --retry 20 --retry-delay 1 --retry-connrefused -fsS http://localhost:8000/api/health
+      - name: End-to-end tests
+        working-directory: frontend
+        run: |
+          npx playwright install --with-deps chromium
+          npm run e2e -- --trace off

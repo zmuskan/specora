@@ -1,0 +1,191 @@
+{
+  "dataset": {
+    "commit": "7916cdf6ab75a462e77f20ab40428a10923998d5",
+    "judgements_all_locales": 2621288,
+    "judgements_by_locale": {
+      "es": 356410,
+      "jp": 446053,
+      "us": 1818825
+    },
+    "judgements_kept": {
+      "test": 969,
+      "train": 3739
+    },
+    "labels_kept": {
+      "C": 575,
+      "E": 2256,
+      "I": 214,
+      "S": 1663
+    },
+    "locale_used": "us",
+    "phone_queries_matched": 412,
+    "phone_queries_removed_not_handsets": 160,
+    "phone_queries_without_exact_or_substitute": 0,
+    "products_judged_for_kept_queries": 2428,
+    "products_kept": 4574,
+    "products_without_bullets": 392,
+    "products_without_description": 2061,
+    "queries_in_both_splits": 0,
+    "queries_in_locale": 97345,
+    "queries_kept": {
+      "test": 55,
+      "train": 197
+    },
+    "sha256": {
+      "shopping_queries_dataset_examples.parquet": "4a735b693b4a424a6fc67f5be6e4c811495c488bbf66d02a602d308b2744263a",
+      "shopping_queries_dataset_products.parquet": "25124442d064d64b26f74082d6fa09438d679efc0c183cf28d19064a2b65a265"
+    },
+    "source": "https://github.com/amazon-science/esci-data",
+    "split_method": "ESCI's own train and test split; no query is in both"
+  },
+  "split": "test",
+  "queries": 55,
+  "corpus_products": 4574,
+  "gains": {
+    "E": 1.0,
+    "S": 0.1,
+    "C": 0.01,
+    "I": 0.0
+  },
+  "relevant_for_recall_precision_mrr": "Exact only",
+  "embedding_model": "BAAI/bge-small-en-v1.5",
+  "embedding_version": "5c38ec7c405e:cls-l2-256-v1",
+  "results": {
+    "A. Prototype search": {
+      "recall@5": 0.0,
+      "recall@10": 0.0,
+      "precision@5": 0.0,
+      "mrr@10": 0.0,
+      "ndcg@10": 0.0,
+      "ndcg@10_95ci": [
+        0.0,
+        0.0001
+      ],
+      "ndcg@10_minus_bm25_95ci": [
+        -0.3077,
+        -0.1591
+      ],
+      "ndcg@10_minus_dense_95ci": [
+        -0.4559,
+        -0.2983
+      ]
+    },
+    "B. Lexical (BM25)": {
+      "recall@5": 0.1313,
+      "recall@10": 0.2647,
+      "precision@5": 0.1891,
+      "mrr@10": 0.2754,
+      "ndcg@10": 0.2287,
+      "ndcg@10_95ci": [
+        0.1594,
+        0.3078
+      ],
+      "ndcg@10_minus_bm25_95ci": [
+        0.0,
+        0.0
+      ],
+      "ndcg@10_minus_dense_95ci": [
+        -0.2117,
+        -0.084
+      ]
+    },
+    "C. Dense (embeddings)": {
+      "recall@5": 0.2247,
+      "recall@10": 0.3977,
+      "precision@5": 0.3018,
+      "mrr@10": 0.5321,
+      "ndcg@10": 0.3762,
+      "ndcg@10_95ci": [
+        0.2985,
+        0.456
+      ],
+      "ndcg@10_minus_bm25_95ci": [
+        0.0842,
+        0.2117
+      ],
+      "ndcg@10_minus_dense_95ci": [
+        0.0,
+        0.0
+      ]
+    },
+    "D. Hybrid (RRF)": {
+      "recall@5": 0.2397,
+      "recall@10": 0.3583,
+      "precision@5": 0.32,
+      "mrr@10": 0.4569,
+      "ndcg@10": 0.3437,
+      "ndcg@10_95ci": [
+        0.2641,
+        0.4237
+      ],
+      "ndcg@10_minus_bm25_95ci": [
+        0.0607,
+        0.1702
+      ],
+      "ndcg@10_minus_dense_95ci": [
+        -0.0655,
+        -0.0045
+      ]
+    },
+    "E1. Hybrid + feature reranking": {
+      "recall@5": 0.2356,
+      "recall@10": 0.3645,
+      "precision@5": 0.32,
+      "mrr@10": 0.469,
+      "ndcg@10": 0.3519,
+      "ndcg@10_95ci": [
+        0.2716,
+        0.435
+      ],
+      "ndcg@10_minus_bm25_95ci": [
+        0.0708,
+        0.1764
+      ],
+      "ndcg@10_minus_dense_95ci": [
+        -0.0606,
+        0.0096
+      ]
+    },
+    "E2. Hybrid + cross-encoder": {
+      "recall@5": 0.2128,
+      "recall@10": 0.3625,
+      "precision@5": 0.28,
+      "mrr@10": 0.4009,
+      "ndcg@10": 0.3268,
+      "ndcg@10_95ci": [
+        0.2426,
+        0.4152
+      ],
+      "ndcg@10_minus_bm25_95ci": [
+        0.0397,
+        0.1609
+      ],
+      "ndcg@10_minus_dense_95ci": [
+        -0.0938,
+        -0.0066
+      ]
+    }
+  },
+  "latency_ms_per_query": {
+    "lexical": {
+      "median": 3.87,
+      "p95": 6.98
+    },
+    "dense": {
+      "median": 22.3,
+      "p95": 34.24
+    },
+    "prototype": {
+      "median": 1.33,
+      "p95": 1.46
+    },
+    "feature_rerank": {
+      "median": 1.96,
+      "p95": 3.13
+    },
+    "cross_encoder": {
+      "median": 1177.31,
+      "p95": 1568.67
+    }
+  }
+}

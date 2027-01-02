@@ -1,0 +1,214 @@
+@import "tailwindcss";
+
+/* Specora design tokens. Components use these names and never raw colours. */
+@theme {
+  --color-*: initial;
+  --color-transparent: transparent;
+  --color-current: currentColor;
+  --color-white: #ffffff;
+  --color-porcelain: #f6f4ef; /* the canvas */
+  --color-paper: #eeece5;     /* image stages, quiet fills */
+  --color-ink: #242522;       /* text, primary controls */
+  --color-charcoal: #565750;  /* secondary text */
+  --color-grey: #898a82;      /* control borders and icons; too light for small text */
+  --color-hairline: #e3e0d8;
+  --color-forest: #34483f;    /* selected, active, hover */
+  --color-olive: #858675;     /* small marks only */
+  --color-moss: #e8e9e1;      /* selected surfaces */
+  --color-studio: #171916;    /* dark product staging */
+  --color-night: #0d0907;     /* the home page picture, where it ends */
+  --color-alert: #8c3a26;
+
+  --font-sans: var(--font-rupee), var(--font-manrope), system-ui, sans-serif;
+  --font-serif: var(--font-serif-rupee), var(--font-newsreader), Georgia, serif;
+
+  --text-caption: 0.8125rem;
+  --text-caption--line-height: 1.45;
+  --text-title: clamp(1.75rem, 1.45rem + 1.2vw, 2.5rem);
+  --text-title--line-height: 1.12;
+  --text-display: clamp(2.5rem, 1.55rem + 3.6vw, 4.75rem);
+  --text-display--line-height: 1.02;
+
+  --ease-settle: cubic-bezier(0.22, 0.7, 0.25, 1);
+  --default-transition-duration: 220ms;
+  --default-transition-timing-function: var(--ease-settle);
+  --breakpoint-xs: 26rem;
+}
+
+@layer base {
+  html {
+    scroll-padding-top: 7rem;
+  }
+  body {
+    @apply bg-porcelain text-ink antialiased;
+    font-size: 0.9375rem;
+    line-height: 1.6;
+  }
+  h1, h2, h3 {
+    text-wrap: balance;
+  }
+  p {
+    text-wrap: pretty;
+  }
+  ::selection {
+    @apply bg-forest text-white;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-3 outline-forest;
+  }
+  .on-dark :focus-visible {
+    @apply outline-white;
+  }
+  button:not(:disabled), select, summary, label:has(input[type="checkbox"]) {
+    cursor: pointer;
+  }
+  summary {
+    list-style: none;
+  }
+  summary::-webkit-details-marker {
+    display: none;
+  }
+  dialog {
+    max-width: none;
+    max-height: none;
+  }
+}
+
+@layer components {
+  .page {
+    @apply mx-auto w-full max-w-[90rem] px-5 sm:px-8 lg:px-12 2xl:px-16;
+  }
+  /* One measure between sections, so the page keeps a steady rhythm. */
+  .section {
+    @apply mt-20 sm:mt-24 lg:mt-32;
+  }
+  .display {
+    @apply font-serif text-display tracking-[-0.022em];
+  }
+  .title {
+    @apply font-serif text-title tracking-[-0.014em];
+  }
+  /* Short metadata only. */
+  .label {
+    @apply text-xs font-semibold uppercase leading-none tracking-[0.11em] text-charcoal;
+  }
+
+  .button-primary, .button-quiet {
+    @apply relative inline-flex min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded-[2px] border px-5 text-sm font-semibold transition-[background-color,border-color,color,translate] active:not-disabled:translate-y-px disabled:cursor-not-allowed;
+  }
+  .button-primary {
+    @apply border-ink bg-ink text-white not-disabled:hover:border-forest not-disabled:hover:bg-forest disabled:border-hairline disabled:bg-transparent disabled:text-charcoal;
+  }
+  .button-quiet {
+    @apply border-grey/60 bg-transparent not-disabled:hover:border-ink disabled:text-charcoal;
+  }
+  .text-link {
+    @apply font-semibold underline decoration-grey decoration-1 underline-offset-[5px] transition-colors hover:text-forest hover:decoration-forest;
+  }
+  .field {
+    @apply min-h-11 w-full rounded-[2px] border border-grey bg-white/50 px-3 text-base transition-colors hover:border-charcoal focus:border-ink focus:bg-white focus:outline-none sm:text-sm;
+  }
+  .check {
+    @apply size-4.5 shrink-0 appearance-none rounded-[2px] border border-grey bg-white/50 transition-colors checked:border-forest checked:bg-forest hover:border-ink;
+    background-position: center;
+    background-repeat: no-repeat;
+  }
+  .check:checked {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18' fill='none' stroke='white' stroke-width='1.8'%3E%3Cpath d='m4.5 9.3 3 3 6-6.6'/%3E%3C/svg%3E");
+  }
+  /* The Specora signature: four corner marks that close in on a product once it fits. They frame
+     pictures of products and nothing else. Add fit-on for one that is the answer or is chosen. */
+  .fit {
+    position: relative;
+  }
+  .fit::after {
+    content: "";
+    position: absolute;
+    inset: var(--fit-rest, 0.75rem);
+    pointer-events: none;
+    color: var(--fit-color, var(--color-grey));
+    opacity: var(--fit-opacity, 0);
+    --arm: var(--fit-arm, 0.875rem);
+    --h: linear-gradient(currentColor, currentColor);
+    background:
+      var(--h) 0 0 / var(--arm) 1px, var(--h) 0 0 / 1px var(--arm),
+      var(--h) 100% 0 / var(--arm) 1px, var(--h) 100% 0 / 1px var(--arm),
+      var(--h) 0 100% / var(--arm) 1px, var(--h) 0 100% / 1px var(--arm),
+      var(--h) 100% 100% / var(--arm) 1px, var(--h) 100% 100% / 1px var(--arm);
+    background-repeat: no-repeat;
+    transition: inset 450ms var(--ease-settle), opacity 250ms, color 250ms;
+  }
+  .fit-shown::after {
+    opacity: 1;
+  }
+  .fit-on::after {
+    inset: var(--fit-close, 1.25rem);
+    opacity: 1;
+    color: var(--fit-color, var(--color-forest));
+  }
+
+  .skeleton {
+    @apply animate-pulse bg-paper;
+  }
+
+  /* Panels slide from an edge. The dialog element supplies the focus trap and Escape. */
+  .drawer {
+    @apply fixed inset-y-0 m-0 h-dvh border-hairline bg-porcelain text-ink;
+    transition: translate 320ms var(--ease-settle), overlay 320ms allow-discrete, display 320ms allow-discrete;
+  }
+  .drawer::backdrop {
+    background: rgb(23 25 22 / 0.34);
+    opacity: 0;
+    transition: opacity 320ms, overlay 320ms allow-discrete, display 320ms allow-discrete;
+  }
+  .drawer[open]::backdrop {
+    opacity: 1;
+  }
+  .drawer-left { @apply right-auto left-0 border-r; translate: -100% 0; }
+  .drawer-right { @apply right-0 left-auto border-l; translate: 100% 0; }
+  .drawer[open] { translate: 0 0; }
+  @starting-style {
+    .drawer-left[open] { translate: -100% 0; }
+    .drawer-right[open] { translate: 100% 0; }
+    .drawer[open]::backdrop { opacity: 0; }
+  }
+
+  .panel-in {
+    animation: panel-in 320ms var(--ease-settle);
+  }
+  .drop-in {
+    animation: drop-in 200ms var(--ease-settle);
+  }
+  .tick {
+    animation: tick 320ms var(--ease-settle);
+  }
+  /* A section settles as it scrolls into view. Text only moves, so it is never faint; pictures
+     also fade. Browsers without scroll timelines simply show it in place. */
+  @supports (animation-timeline: view()) {
+    @media (prefers-reduced-motion: no-preference) {
+      .reveal {
+        animation: reveal linear both;
+        animation-timeline: view();
+        animation-range: entry 0% entry min(14rem, 60%);
+      }
+      .reveal img {
+        animation: develop linear both;
+        animation-timeline: view();
+        animation-range: entry 0% entry 50%;
+      }
+    }
+  }
+}
+
+@keyframes panel-in { from { translate: 100% 0; } }
+@keyframes drop-in { from { opacity: 0; translate: 0 -6px; } }
+@keyframes tick { from { opacity: 0; translate: 0 6px; } }
+@keyframes reveal { from { translate: 0 22px; } }
+@keyframes develop { from { opacity: 0.3; } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after, ::backdrop {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

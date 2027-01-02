@@ -1,0 +1,56 @@
+[project]
+name = "specora-backend"
+version = "1.0.0"
+description = "Specora API: catalogue, hybrid retrieval, evidence-grounded answers and recommendations"
+requires-python = ">=3.12"
+dependencies = [
+  "alembic>=1.14",
+  "fastapi>=0.115",
+  "httpx>=0.28",
+  "huggingface-hub>=0.27",
+  "numpy>=2.0",
+  "onnxruntime>=1.20",
+  "openpyxl>=3.1",
+  "pandas>=2.2",
+  "pgvector>=0.3.6",
+  "psycopg[binary]>=3.2",
+  "pydantic>=2.10",
+  "pydantic-settings>=2.7",
+  "sqlalchemy>=2.0.36",
+  "tokenizers>=0.21,<1",
+  "uvicorn>=0.34",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3",
+    "pytest-cov>=6.0",
+    "requests>=2.31",
+    "ruff>=0.9",
+]
+evaluation = ["pyarrow>=18.0"]
+
+[tool.uv]
+package = false
+default-groups = ["dev", "evaluation"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S608", "S301", "S307"]
+ignore = ["B008"]
+
+[tool.ruff.lint.per-file-ignores]
+"app/services/query_understanding/rules.py" = ["E501"]  # long patterns read better unbroken
+"app/services/query_understanding/shelves.py" = ["E501"]
+"app/services/catalogue/kinds.py" = ["E501"]
+"app/services/ingestion/abo_taxonomy.py" = ["E501"]
+"app/services/ingestion/abo_attributes.py" = ["E501"]
+"scripts/evaluate_catalogue.py" = ["E501"]

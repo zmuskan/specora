@@ -1,0 +1,42 @@
+{
+  "catalogue_source": "demonstration",
+  "products": 60,
+  "constraints": {
+    "random_searches": 1000,
+    "products_returned": 18473,
+    "hard_constraint_violation_rate_percent": 0.0,
+    "constraint_satisfaction_rate_percent": 100.0,
+    "eligible_products_missed_percent": 0.0,
+    "products_with_unknown_nfc": 20,
+    "unknown_nfc_returned_for_an_nfc_requirement": 0,
+    "search_latency_ms": {
+      "median": 10.7,
+      "p95": 19.9
+    }
+  },
+  "answers": {
+    "composer": "rules (no language model)",
+    "questions": 360,
+    "claims": 420,
+    "evidence_precision_percent": 100.0,
+    "evidence_recall_percent": 100.0,
+    "citation_coverage_percent": 100.0,
+    "unsupported_claim_rate_percent": 0.0,
+    "missing_value_questions": 29,
+    "missing_value_admitted_percent": 100.0,
+    "guide_questions_right": "8 of 8",
+    "validation": {
+      "true_claims_wrongly_rejected": 0,
+      "corrupted_claims_caught": {
+        "citation removed": "420 of 420",
+        "citation to nothing": "420 of 420",
+        "no changed to yes": "49 of 49",
+        "number changed": "180 of 180",
+        "other phone named": "420 of 420",
+        "praise added": "420 of 420",
+        "running time added": "420 of 420",
+        "yes changed to no": "51 of 51"
+      }
+    }
+  }
+}
